@@ -4,7 +4,7 @@ name: Montar APK de teste (Android)
 # Sempre a mesma chave: assim cada APK novo instala por cima do anterior, sem perder os dados.
 on:
   push:
-    branches: [main]
+    branches: [main, 'apk-*']
     paths-ignore: ['**.md']
   workflow_dispatch:
 permissions:
