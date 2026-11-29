@@ -7,13 +7,15 @@ import { diasSemBackup, INTERVALOS } from '../nucleo/backup.js'
 import { nuvem, nuvemDisponivel, prepararNuvem, conectarNuvem, desconectarNuvem, esquecerNuvem } from '../nucleo/nuvem/index.js'
 import { acesso, apagarAcesso, bloquear, minutosAutoBloqueio, definirAutoBloqueio, biometriaSuportada, ativarBiometria, desativarBiometria } from '../nucleo/acesso.js'
 import { diaComSituacao } from '../nucleo/motor.js'
-import { permissao, pedirPermissao, notificar } from '../nucleo/avisos.js'
+import { permEstado, pedirPermissao, notificar } from '../nucleo/avisos.js'
 import { ui, avisar, irPara, abrir } from '../nucleo/ui.js'
 import { horaDe } from '../nucleo/tempo.js'
 import { instalacao, instalarApp, ehApple } from '../nucleo/instalacao.js'
 import Icone from '../componentes/Icone.vue'
+import { nativo } from '../nucleo/nativo.js'
+import { VERSAO } from '../config.js'
 
-const perm = ref(permissao())
+const perm = permEstado
 const confirma = ref('')
 const auto = ref(minutosAutoBloqueio())
 const mudarAuto = (m) => { auto.value = m; definirAutoBloqueio(m) }
@@ -36,7 +38,7 @@ const ultimoBackup = computed(() => {
   if (d === null) return 'Nunca'
   return d === 0 ? 'Hoje' : d === 1 ? 'Ontem' : `Há ${d} dias`
 })
-const TEXTO = { granted: 'Ligadas', denied: 'Bloqueadas no navegador', default: 'Desligadas', unsupported: 'Este navegador não tem notificações' }
+const TEXTO = { granted: 'Ligadas', denied: nativo ? 'Bloqueadas no Android' : 'Bloqueadas no navegador', default: 'Desligadas', unsupported: 'Este navegador não tem notificações' }
 async function ligar() {
   perm.value = await pedirPermissao()
   if (perm.value === 'granted') notificar(horaDe(new Date()), [{ tipo: 'rot', titulo: 'Notificações ligadas' }])
@@ -51,7 +53,7 @@ function zerar() { apagarAcesso(); esquecerNuvem(); apagarTudo(); confirma.value
 </script>
 
 <template>
-  <header class="cabeca"><div><small>Versão de teste 0.8</small><h1>Ajustes</h1></div></header>
+  <header class="cabeca"><div><small>Versão de teste {{ VERSAO }}{{ nativo ? ' · Android' : '' }}</small><h1>Ajustes</h1></div></header>
 
   <section v-if="!instalacao.instalado" class="grupo">
     <span class="rotulo">Instalar o app</span>

@@ -1,3 +1,4 @@
+import { nativo, compartilharArquivo } from './nativo.js'
 // Confirmação curta do backup (padrão Alt Design): usa só o último destino que recebeu um backup com sucesso.
 // Nada sai sem a pessoa confirmar. A data do último backup só muda depois de a operação terminar sem erro.
 import { estado, paraBackup, backupFeito } from './dados.js'
@@ -17,7 +18,9 @@ export async function fazerBackupEm(destino) {
     await enviarParaNuvem(nomeNaNuvem(), texto)
   } else {
     const arquivo = new File([texto], nomeDoArquivo(), { type: 'text/plain' })
-    if (destino === 'compartilhado') {
+    if (nativo) {
+      await compartilharArquivo(arquivo.name, texto, 'Backup do Airmed')
+    } else if (destino === 'compartilhado') {
       if (!navigator.canShare?.({ files: [arquivo] })) throw new Error('Este navegador não oferece o compartilhamento de arquivos. Escolha outro destino.')
       await navigator.share({ files: [arquivo], title: 'Backup do Airmed' })
     } else {
@@ -29,6 +32,7 @@ export async function fazerBackupEm(destino) {
   }
   backupFeito(destino)
   return destino === 'google' ? 'Backup enviado ao Google Drive.'
+    : nativo ? 'Backup entregue ao compartilhamento do Android. Confira onde você guardou.'
     : destino === 'arquivo' ? 'Arquivo de backup gerado. Confira os downloads do navegador.'
       : 'Backup entregue ao compartilhamento do aparelho. Confira o destino escolhido.'
 }

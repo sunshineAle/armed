@@ -7,6 +7,8 @@ import { ui, avisar } from './ui.js'
 import { acesso } from './acesso.js'
 import { verificarLembrete } from './backupRapido.js'
 import { tocarLembrete } from './som.js'
+import { ref } from 'vue'
+import { nativo, permissaoNativa, notificarAgora } from './nativo.js'
 
 const RECENTE = 10 // minutos: mais velho que isso não abre alarme ao entrar no app
 
@@ -63,15 +65,22 @@ export function verificar() {
   }
 }
 
-export const podeNotificar = () => 'Notification' in window
-export const permissao = () => (podeNotificar() ? Notification.permission : 'unsupported')
+export const podeNotificar = () => nativo || 'Notification' in window
+// Um só valor para as telas (Hoje e Ajustes). Na capa Android vem do próprio Android.
+export const permEstado = ref(nativo ? 'default' : ('Notification' in window ? Notification.permission : 'unsupported'))
+if (nativo) permissaoNativa().then((p) => { permEstado.value = p }).catch(() => {})
+export const permissao = () => permEstado.value
 export async function pedirPermissao() {
-  if (!podeNotificar()) return 'unsupported'
-  return Notification.requestPermission()
+  if (nativo) permEstado.value = await permissaoNativa(true).catch(() => 'denied')
+  else if ('Notification' in window) permEstado.value = await Notification.requestPermission()
+  else permEstado.value = 'unsupported'
+  return permEstado.value
 }
 
 // Notificação discreta por padrão: sem o nome do remédio na tela bloqueada.
 export async function notificar(hora, itens, faltaPouco = false) {
+  // Na capa Android os lembretes já estão agendados no sistema (nativo.js); aqui só o teste "ligadas".
+  if (nativo) { if (itens.length === 1 && itens[0].titulo === 'Notificações ligadas') notificarAgora('🔔 Notificações ligadas', 'O Airmed vai avisar na hora, mesmo fechado.').catch(() => {}); return }
   if (permissao() !== 'granted') return
   const temRemedio = itens.some((o) => o.tipo === 'rem')
   const titulo = `${temRemedio ? '💊' : '🔔'} Lembrete ${horaCurta(hora)}${faltaPouco ? ' · falta pouco' : ''}`

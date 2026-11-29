@@ -1,0 +1,14 @@
+{
+  "appId": "com.altdesigncreative.airmed",
+  "appName": "Airmed",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_airmed",
+      "iconColor": "#4F7A5A"
+    }
+  }
+}

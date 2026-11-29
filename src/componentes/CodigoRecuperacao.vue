@@ -2,6 +2,7 @@
 // Mostra o código de recuperação: anotar, copiar, baixar ou imprimir e confirmar que foi guardado.
 import { ref } from 'vue'
 import Icone from './Icone.vue'
+import { nativo, compartilharArquivo } from '../nucleo/nativo.js'
 
 const props = defineProps({ codigo: { type: String, required: true }, rotuloContinuar: { type: String, default: 'Continuar' }, somenteVer: Boolean })
 const emit = defineEmits(['guardado'])
@@ -12,6 +13,7 @@ async function copiar() {
   try { await navigator.clipboard.writeText(props.codigo); copiado.value = true; setTimeout(() => { copiado.value = false }, 2000) } catch { /* sem área de transferência */ }
 }
 function baixar() {
+  if (nativo) { compartilharArquivo('airmed-codigo-de-recuperacao.txt', texto(), 'Código de recuperação do Airmed').catch(() => {}); return }
   const url = URL.createObjectURL(new Blob([texto()], { type: 'text/plain;charset=utf-8' }))
   const a = Object.assign(document.createElement('a'), { href: url, download: 'airmed-codigo-de-recuperacao.txt' })
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 20000)
@@ -30,7 +32,7 @@ function imprimir() {
     <output class="cartao codigo num" :aria-label="'Código de recuperação: ' + codigo"><span v-for="(g, i) in codigo.split('-')" :key="i">{{ g }}</span></output>
     <div class="acoes">
       <button type="button" class="botao contorno" @click="copiar">{{ copiado ? 'Copiado' : 'Copiar' }}</button>
-      <button type="button" class="botao contorno" @click="baixar">Baixar</button>
+      <button type="button" class="botao contorno" @click="baixar">{{ nativo ? 'Guardar' : 'Baixar' }}</button>
       <button type="button" class="botao contorno" @click="imprimir">Imprimir</button>
     </div>
     <div class="faixa atencao solta"><Icone nome="atencao" :tam="16" :traco="1.8" /><span>Sem a senha e sem a chave de recuperação, ninguém consegue recuperar os dados.</span></div>

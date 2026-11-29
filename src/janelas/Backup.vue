@@ -9,6 +9,7 @@ import { acesso, adotarMestra, criarSenha, aplicarRecAdotado, gerarNovoCodigo, v
 import { ui, irPara, avisar } from '../nucleo/ui.js'
 import Janela from '../componentes/Janela.vue'
 import Icone from '../componentes/Icone.vue'
+import { nativo, compartilharArquivo } from '../nucleo/nativo.js'
 
 const props = defineProps({ modo: { type: String, default: 'fazer' } })
 const erro = ref('')
@@ -30,7 +31,12 @@ onMounted(async () => {
   ocupado.value = false
 })
 function concluir(destino) { guardado.value = true; backupFeito(destino) }
-function baixar() {
+async function baixar() {
+  if (nativo) {
+    try { await compartilharArquivo(arquivo.value.name, textoPronto, 'Backup do Airmed'); concluir('arquivo') }
+    catch (e) { if (!/cancel/i.test(e?.message || '')) erro.value = 'Não deu para guardar o arquivo. Tente de novo.' }
+    return
+  }
   const url = URL.createObjectURL(arquivo.value)
   const a = Object.assign(document.createElement('a'), { href: url, download: arquivo.value.name })
   document.body.appendChild(a); a.click(); a.remove()
@@ -38,6 +44,7 @@ function baixar() {
   concluir('arquivo')
 }
 async function enviar() {
+  if (nativo) return baixar()
   try { await navigator.share({ files: [arquivo.value], title: 'Backup do Airmed' }); concluir('compartilhado') }
   catch (e) { if (e?.name !== 'AbortError') erro.value = 'Não deu para enviar. Use "Baixar no aparelho".' }
 }
@@ -135,7 +142,7 @@ function terminar() { ui.janelas = []; irPara('hoje'); avisar('Backup restaurado
         <p class="texto">{{ guardado ? 'Confira se o arquivo chegou onde você queria. Pode guardar em mais de um lugar.' : 'Agora escolha onde guardar o arquivo. Sem guardar, o backup não existe.' }}</p>
         <button v-if="nuvemDisponivel()" type="button" class="botao grande" :class="nuvem.conectado || estado.backup.ultimoDestino === 'google' ? 'cheio' : 'contorno'" :disabled="nuvem.ocupado || noDrive" @pointerdown="prepararNuvem()" @click="paraODrive">{{ nuvem.ocupado ? 'Enviando e conferindo…' : (noDrive ? 'Enviado para o Google Drive' : (nuvem.conectado ? 'Enviar para o Google Drive' : 'Conectar e enviar para o Google Drive')) }}</button>
         <button v-if="podeEnviar" type="button" class="botao contorno grande" @click="enviar">Guardar em arquivos ou outro app</button>
-        <button type="button" class="botao contorno grande" @click="baixar">Baixar no aparelho</button>
+        <button type="button" class="botao contorno grande" @click="baixar">{{ nativo ? 'Guardar o arquivo (Drive, Arquivos…)' : 'Baixar no aparelho' }}</button>
         <div v-if="noDrive && nuvem.avisoRetencao" class="faixa info solta"><Icone nome="info" :tam="16" :traco="1.6" /><span>A cópia nova está guardada. As antigas ficaram todas: {{ nuvem.avisoRetencao }}</span></div>
         <div class="faixa info solta"><Icone nome="info" :tam="16" :traco="1.6" /><span>O arquivo abre com a sua senha de acesso de hoje ou com o código de recuperação. Guarde fora deste aparelho.</span></div>
       </template>

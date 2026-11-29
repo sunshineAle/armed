@@ -1,6 +1,7 @@
 // Instalação como app (padrão Alt Design): convite do navegador onde existe; Apple e navegadores sem convite
 // recebem os passos numa janela. Todo toque no botão dá uma resposta visível.
 import { reactive } from 'vue'
+import { Capacitor } from '@capacitor/core'
 
 const ambiente = () => (typeof navigator === 'undefined' ? {} : navigator)
 export function ehAppleMovel(a = ambiente()) {
@@ -36,7 +37,7 @@ export function orientacaoInstalacao(a = ambiente()) {
 }
 
 const emTelaCheia = () => { try { return !!window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true } catch { return false } }
-export const instalacao = reactive({ instalado: emTelaCheia(), convite: false, instrucoes: false })
+export const instalacao = reactive({ instalado: Capacitor.isNativePlatform() || emTelaCheia(), convite: false, instrucoes: false })
 let convite = null
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); convite = e; instalacao.convite = true })
 window.addEventListener('appinstalled', () => { convite = null; instalacao.convite = false; instalacao.instalado = true })

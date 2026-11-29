@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Anel de ervas do Airmed (mesmo desenho de public/icone.svg), dentro da área segura do ícone adaptável. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="6" android:translateY="6" android:scaleX="1.5" android:scaleY="1.5">
+        <path android:pathData="M32,12a20,20 0,1 1,-18.9 13.4"
+            android:strokeColor="#DAE7D6" android:strokeWidth="3.5" android:strokeLineCap="round" />
+        <path android:pathData="M32,44V30M32,35c-4.5,0 -8,-3.5 -8,-8 4.5,0 8,3.5 8,8M32,31c4.5,0 8,-3.5 8,-8 -4.5,0 -8,3.5 -8,8"
+            android:strokeColor="#FFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+</vector>

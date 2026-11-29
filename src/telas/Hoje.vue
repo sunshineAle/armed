@@ -6,7 +6,7 @@ import { minutos, deMin, dataLonga, diaSemana, horaDe, horaReal, duracao } from 
 import { forma } from '../nucleo/formas.js'
 import { abrir, avisar } from '../nucleo/ui.js'
 import { diasSemBackup, backupDevido } from '../nucleo/backup.js'
-import { permissao, pedirPermissao, notificar } from '../nucleo/avisos.js'
+import { permEstado, pedirPermissao, notificar } from '../nucleo/avisos.js'
 import Icone from '../componentes/Icone.vue'
 import Anel from '../componentes/Anel.vue'
 
@@ -34,7 +34,7 @@ function confirmarDepois(oc, fez) {
   const texto = fez ? (oc.tipo === 'rem' ? `${oc.verbo.toLowerCase()}` : 'feito') : (oc.tipo === 'rem' ? 'não tomei' : 'não fiz')
   avisar(`${oc.titulo} (${quando}): ${texto}`, { nome: 'Desfazer', fazer: () => desfazer(oc.chave) })
 }
-const perm = ref(permissao())
+const perm = permEstado
 async function ligarNotificacoes() {
   perm.value = await pedirPermissao()
   if (perm.value === 'granted') notificar(horaDe(new Date()), [{ tipo: 'rot', titulo: 'Notificações ligadas' }])
