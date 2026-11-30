@@ -1,7 +1,7 @@
 // Os dados ficam só neste aparelho (armazenamento do navegador). Nada vai para servidor.
 import { reactive, watch, computed } from 'vue'
 import { dataISO, minDe, horaDe } from './tempo.js'
-import { CATEGORIAS_PADRAO } from './formas.js'
+import { CATEGORIAS_PADRAO, normalizarNome, concTexto } from './formas.js'
 
 const CHAVE = 'airmed-teste:v1'
 
@@ -10,7 +10,7 @@ const vazio = () => ({
   remedios: [], rotinas: [], registros: [],
   adiados: {}, avisados: {},
   categorias: [...CATEGORIAS_PADRAO],
-  prefs: { modo: 'sistema', nomeNaNotificacao: false, vista: 'periodo', som: true },
+  prefs: { modo: 'sistema', tema: 'ervas', nomeNaNotificacao: false, vista: 'periodo', som: true },
   backup: { ultimo: null, ultimoDestino: null, intervalo: 'semanal', desde: null },
 })
 
@@ -76,6 +76,20 @@ export function salvarRemedio(r) {
   const i = estado.remedios.findIndex((x) => x.id === r.id)
   if (i >= 0) estado.remedios[i] = r
   else estado.remedios.push({ ...r, id: novoId(), paraQuem: 'eu', criadoEm: new Date().toISOString() })
+}
+// "Um remédio, um estoque" (anotação 11): acha o mesmo remédio já cadastrado.
+// Mesmo nome (sem acento, maiúscula e espaços sobrando) e mesma concentração. Nunca junta sozinho.
+export function mesmoRemedio(nome, conc, excetoId = null) {
+  const n = normalizarNome(nome)
+  if (!n) return null
+  const c = concTexto(conc)
+  return estado.remedios.find((r) => r.id !== excetoId && normalizarNome(r.nome) === n && concTexto(r.conc) === c) || null
+}
+// Sugestões ao digitar: nomes que começam com o que foi digitado (qualquer concentração).
+export function sugestoesDeNome(texto, excetoId = null) {
+  const n = normalizarNome(texto)
+  if (n.length < 2) return []
+  return estado.remedios.filter((r) => r.id !== excetoId && normalizarNome(r.nome).startsWith(n)).slice(0, 4)
 }
 export function apagarRemedio(id) {
   estado.remedios = estado.remedios.filter((r) => r.id !== id)

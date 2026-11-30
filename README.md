@@ -8,6 +8,12 @@ Web app de teste do Airmed: remédios e rotinas com lembrete, num lugar só. Um 
 - **Dados:** só no navegador do aparelho (`localStorage`, chave `airmed-teste:v1`). Nada vai para servidor.
 - **Não há dados fictícios no app.** Nos testes, os nomes de remédio são inventados. Nunca colocar nome, dose ou horário real aqui.
 
+## Visual (versão de teste 0.9)
+
+- **Bento Vivo** com as cores do Airmed: blocos de tamanhos diferentes, um bloco em degradê por tela, barra flutuante com o + no centro e janelas que sobem de baixo.
+- **4 temas** (Ervas, Manto, Poço de Sláine e Flores), cada um claro e escuro, mais "Igual ao aparelho". As cores ficam em `src/estilo.css` (contraste conferido) e os nomes em `src/nucleo/temas.js`.
+- **Roseta de 7** (`src/componentes/Roseta.vue`): ícone e gráfico da semana. Folha cheia = 80% ou mais feito, meia = algo feito, vazia = nada; tracejado só hoje. Contam remédios e rotinas de "lembrar e cobrar".
+
 ## Capa Android (APK de teste)
 
 - **O que é:** o mesmo web app dentro de um app Android (Capacitor, pasta `android/`). Os lembretes ficam agendados no próprio Android (`src/nucleo/nativo.js`), então tocam com o app fechado e o celular bloqueado.

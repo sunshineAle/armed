@@ -193,3 +193,26 @@ describe('textos do cartão', () => {
     expect(sosInfo(base(), r, agora).texto).toBe('Ainda sem registro')
   })
 })
+
+describe('um remédio, um estoque (anotação 11)', async () => {
+  const { estado, mesmoRemedio, sugestoesDeNome } = await import('../src/nucleo/dados.js')
+  const { nomeCompleto, normalizarNome, unidadePadrao } = await import('../src/nucleo/formas.js')
+  it('acha o mesmo remédio sem acento, maiúscula e espaços; concentração diferente é outro', () => {
+    estado.remedios = [
+      { id: 'a', tipo: 'guardado', nome: 'Ervalína', conc: { valor: 25, unidade: 'mg' }, forma: 'comprimido', horarios: [], estoque: { tipo: 'contado', qtd: 30 } },
+      { id: 'b', tipo: 'tratamento', nome: 'Ervalina', conc: { valor: 50, unidade: 'mg' }, forma: 'comprimido', horarios: [] },
+    ]
+    expect(mesmoRemedio('  ervalina ', { valor: 25, unidade: 'mg' })?.id).toBe('a')
+    expect(mesmoRemedio('Ervalina', { valor: 50, unidade: 'mg' })?.id).toBe('b')
+    expect(mesmoRemedio('Ervalina', { valor: 75, unidade: 'mg' })).toBe(null)
+    expect(mesmoRemedio('Ervalina', { valor: 25, unidade: 'mg' }, 'a')).toBe(null)
+    expect(sugestoesDeNome('erv').map((r) => r.id)).toEqual(['a', 'b'])
+    expect(sugestoesDeNome('e')).toEqual([])
+  })
+  it('nome completo com concentração; unidade padrão em ml para xarope e gotas', () => {
+    expect(nomeCompleto({ nome: 'Ervalina', conc: { valor: 2.5, unidade: 'ml' } })).toBe('Ervalina 2,5 ml')
+    expect(nomeCompleto({ nome: 'Ervalina' })).toBe('Ervalina')
+    expect(normalizarNome('  ÉRVA  lina ')).toBe('erva lina')
+    expect([unidadePadrao('xarope'), unidadePadrao('gotas'), unidadePadrao('comprimido')]).toEqual(['ml', 'ml', 'mg'])
+  })
+})

@@ -17,6 +17,8 @@ import { instalacao, instalarApp, ehApple, orientacaoInstalacao } from '../nucle
 import { ui, avisar } from '../nucleo/ui.js'
 import { verificar } from '../nucleo/avisos.js'
 import Icone from '../componentes/Icone.vue'
+import Roseta from '../componentes/Roseta.vue'
+import HeroFolhas from '../componentes/HeroFolhas.vue'
 import Janela from '../componentes/Janela.vue'
 import CodigoRecuperacao from '../componentes/CodigoRecuperacao.vue'
 
@@ -306,35 +308,48 @@ function irCodigo() { erro.value = ''; codigoDigitado.value = ''; modo.value = '
 
 <template>
   <main class="acesso">
-    <section class="topo">
-      <div class="marca"><Icone nome="marca" :tam="40" :traco="1.6" /></div>
+    <section class="topo" :class="{ compacto: modo === 'entrar' }">
+      <div class="marca"><Roseta :tam="modo === 'entrar' ? 30 : 60" sobre /></div>
       <strong class="nome-app">Airmed</strong>
+      <p v-if="boasVindas" class="frase">Remédios e rotinas, só no seu aparelho.</p>
       <button v-if="boasVindas && !instalacao.instalado" type="button" class="instalar" @click="instalarApp()">
         <Icone nome="baixar" :tam="18" :traco="2" />{{ ehApple() ? 'Como instalar' : 'Instalar aplicativo' }}
       </button>
     </section>
 
-    <section class="bloco">
+    <section class="miolo" :class="{ alto: ['escolher', 'entrar'].includes(modo) }">
       <!-- Aparelho sem acesso -->
       <template v-if="modo === 'escolher'">
-        <h1>{{ titulo }}</h1>
-        <template v-if="nuvemDisponivel()">
-          <button type="button" class="botao cheio grande" :disabled="carregando" @pointerdown="prepararNuvem()" @click="entrarGoogle">{{ carregando ? 'Buscando backups…' : 'Entrar com Google' }}</button>
-          <p class="nota centro">Com a senha do seu backup.<button type="button" class="interroga" aria-label="Ajuda: restaurar pelo Google" @click="ajuda = { titulo: 'Restaurar pelo Google', texto: ['O Google localiza suas cópias na área oculta do app no Drive. Isso não substitui a senha do backup.', 'Nenhum novo cadastro é necessário para restaurar.'] }">?</button></p>
-        </template>
-        <button type="button" class="botao contorno grande" @click="folha = true">Restaurar meu Airmed</button>
-        <button type="button" class="link" @click="modo = 'criar'">Criar acesso novo</button>
+        <div class="hero acesso-hero">
+          <HeroFolhas />
+          <h1>{{ titulo }}</h1>
+          <p class="hero-sub">Seus dados ficam só neste aparelho. Já usa o Airmed? Traga o que você tem.</p>
+          <template v-if="nuvemDisponivel()">
+            <button type="button" class="botao cheio grande" :disabled="carregando" @pointerdown="prepararNuvem()" @click="entrarGoogle"><Icone nome="nuvem" :tam="18" :traco="1.8" />{{ carregando ? 'Buscando backups…' : 'Entrar com Google' }}</button>
+            <p class="nota centro">Com a senha do seu backup.<button type="button" class="interroga" aria-label="Ajuda: restaurar pelo Google" @click="ajuda = { titulo: 'Restaurar pelo Google', texto: ['O Google localiza suas cópias na área oculta do app no Drive. Isso não substitui a senha do backup.', 'Nenhum novo cadastro é necessário para restaurar.'] }">?</button></p>
+          </template>
+        </div>
+        <button type="button" class="cartao restaurar" @click="folha = true">
+          <span class="quadro-icone"><Icone nome="restaurar" :tam="20" /></span>
+          <span class="origem-texto"><b>Restaurar meu Airmed</b><small class="apoio">De um arquivo deste aparelho ou da nuvem</small></span>
+          <Icone nome="direita" :tam="18" :traco="1.8" />
+        </button>
+        <button type="button" class="link sublinhado" @click="modo = 'criar'">Criar acesso novo</button>
         <p v-if="erro" class="erro" role="alert">{{ erro }}</p>
       </template>
 
       <!-- Entrar: PIN na tela ou senha; biometria chamada sozinha -->
       <form v-else-if="modo === 'entrar'" class="formulario" @submit.prevent="enviar">
-        <h1>{{ titulo }}</h1>
-        <p class="apoio">{{ subtitulo }}</p>
-        <template v-if="ehPin">
-          <div class="pontos" :class="{ falhou: !!erro }" aria-live="polite" :aria-label="`${senha.length} dígitos digitados`">
+        <div class="hero acesso-hero">
+          <HeroFolhas />
+          <h1>{{ titulo }}</h1>
+          <p class="hero-sub">{{ subtitulo }}</p>
+          <div v-if="ehPin" class="pontos" :class="{ falhou: !!erro }" aria-live="polite" :aria-label="`${senha.length} dígitos digitados`">
             <span v-for="n in Math.max(4, senha.length)" :key="n" :class="{ cheio: n <= senha.length }"></span>
           </div>
+          <p v-if="bioDisponivel" class="hero-sub">A digital abre sozinha. {{ ehPin ? 'O PIN' : 'A senha' }} sempre vale.</p>
+        </div>
+        <template v-if="ehPin">
           <div class="teclado" role="group" aria-label="Teclado do PIN">
             <button v-for="d in DIGITOS" :key="d" type="button" class="tecla num" :disabled="carregando || espera > 0" @click="tecla(d)">{{ d }}</button>
             <button v-if="bioDisponivel" type="button" class="tecla" aria-label="Entrar com biometria" :disabled="carregando" @click="entrarComBiometria()"><Icone nome="digital" :tam="24" :traco="1.8" /></button>
@@ -351,7 +366,7 @@ function irCodigo() { erro.value = ''; codigoDigitado.value = ''; modo.value = '
         <p v-else-if="erro" class="erro" role="alert">{{ erro }}</p>
         <button type="submit" class="botao cheio grande" :disabled="carregando || espera > 0 || (ehPin && senha.length < 4)">{{ carregando ? 'Aguarde…' : 'Entrar' }}</button>
         <div class="links">
-          <button type="button" class="link" @click="irCodigo">Esqueci a senha</button><span aria-hidden="true">·</span>
+          <button type="button" class="link" @click="irCodigo">Esqueci a senha</button>
           <button type="button" class="link" @click="folha = true">Restaurar backup</button>
         </div>
       </form>
@@ -489,24 +504,37 @@ function irCodigo() { erro.value = ''; codigoDigitado.value = ''; modo.value = '
 
 <style scoped>
 .acesso { min-height: 100dvh; max-width: 440px; margin: 0 auto; padding: 28px 24px 20px; display: flex; flex-direction: column; gap: 22px; }
-.topo { display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 12px; }
-.marca { width: 72px; height: 72px; border-radius: 24px; background: var(--primaria); color: var(--sobre-primaria); display: flex; align-items: center; justify-content: center; }
-.nome-app { font-size: 20px; font-weight: 800; letter-spacing: -0.2px; }
-.instalar { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; background: var(--chip); color: var(--sobre-chip); font-size: 14px; font-weight: 800; }
-.bloco, .formulario { display: flex; flex-direction: column; gap: 14px; }
-.bloco { flex: 1; justify-content: center; }
+.topo { display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 12px; }
+.marca { width: 96px; height: 96px; border-radius: 28px; background: var(--hero); box-shadow: var(--sombra-hero); display: flex; align-items: center; justify-content: center; }
+.nome-app { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; }
+.frase { font-size: 14px; color: var(--apoio); text-align: center; }
+.topo.compacto { flex-direction: row; justify-content: flex-start; gap: 10px; padding-top: 0; }
+.topo.compacto .marca { width: 44px; height: 44px; border-radius: 14px; box-shadow: none; }
+.topo.compacto .nome-app { font-size: 20px; }
+.instalar { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; background: var(--cartao); box-shadow: var(--sombra-leve); color: var(--texto); font-size: 14px; font-weight: 800; }
+.miolo, .formulario { display: flex; flex-direction: column; gap: 14px; }
+.miolo { flex: 1; justify-content: center; }
+.miolo.alto { justify-content: flex-start; }
 h1 { display: flex; align-items: center; gap: 8px; font-size: 26px; line-height: 32px; font-weight: 800; letter-spacing: -0.3px; }
+.acesso-hero { gap: 12px; }
+.acesso-hero .nota { color: var(--sobre-hero); opacity: 0.9; }
+.acesso-hero .interroga { border-color: rgba(255, 255, 255, 0.7); color: var(--sobre-hero); }
+.restaurar { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 76px; padding: 12px 16px; text-align: left; color: var(--texto); }
+.restaurar > svg { color: var(--apoio); flex-shrink: 0; }
+.sublinhado { text-decoration: underline; text-underline-offset: 4px; }
 .centro { text-align: center; }
 .interroga { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin-left: 6px; border-radius: 12px; border: 1.5px solid var(--apoio); color: var(--apoio); font-size: 13px; font-weight: 800; flex-shrink: 0; vertical-align: middle; }
 .link { min-height: 44px; text-align: center; font-weight: 700; color: var(--primaria); }
 .link.perigo { color: var(--atrasado); }
-.links { display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--apoio); }
-.pontos { display: flex; justify-content: center; gap: 14px; padding: 6px 0; }
-.pontos span { width: 14px; height: 14px; border-radius: 7px; border: 1.5px solid var(--apoio); }
-.pontos span.cheio { background: var(--primaria); border-color: var(--primaria); }
-.pontos.falhou span { border-color: var(--atrasado); }
-.teclado { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 300px; width: 100%; margin: 0 auto; }
-.tecla { height: 60px; border-radius: 18px; background: var(--cartao); border: 1px solid var(--borda); display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 700; color: var(--texto); }
+.links { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--apoio); padding: 0 6px; }
+.pontos { display: flex; gap: 14px; padding: 6px 0; }
+.pontos span { width: 14px; height: 14px; border-radius: 7px; border: 1.5px solid rgba(255, 255, 255, 0.75); }
+.pontos span.cheio { background: var(--sobre-hero); border-color: var(--sobre-hero); }
+.pontos.falhou span { border-color: var(--atrasado-fundo); background: transparent; }
+.teclado { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; }
+.tecla { height: 60px; border-radius: 18px; background: var(--cartao); box-shadow: var(--sombra-leve); display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 700; color: var(--texto); }
+.teclado .tecla[aria-label='Entrar com biometria'] { background: var(--chip); color: var(--sobre-chip); box-shadow: none; }
+.teclado .tecla[aria-label='Apagar'] { background: transparent; box-shadow: none; }
 .tecla:disabled { opacity: 0.5; }
 .com-bio { display: flex; gap: 8px; }
 .com-bio .entrada { flex: 1; }
