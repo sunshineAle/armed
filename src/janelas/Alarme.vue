@@ -89,7 +89,7 @@ const verbo = (i) => (i.tipo === 'rot' ? 'Fiz' : i.verbo)
 
 <style scoped>
 .alarme { position: fixed; inset: 0; z-index: 80; background: var(--fundo); overflow-y: auto; }
-.alarme-caixa { min-height: 100dvh; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; padding: 24px 16px calc(24px + env(safe-area-inset-bottom)); }
+.alarme-caixa { min-height: 100dvh; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; padding: calc(20px + var(--topo-seguro)) 16px calc(24px + var(--base-segura)); }
 .alarme-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
 .marca { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 800; }
 .data { font-size: 13px; font-weight: 600; color: var(--apoio); }

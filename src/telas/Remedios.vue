@@ -6,9 +6,11 @@ import { horaCurta, horaReal, dataCurta } from '../nucleo/tempo.js'
 import { forma, doseTexto, numero, NIVEIS_ESTOQUE, nomeCompleto } from '../nucleo/formas.js'
 import { abrir, avisar } from '../nucleo/ui.js'
 import Icone from '../componentes/Icone.vue'
+import { usarDeslizar } from '../nucleo/deslizar.js'
 import HeroFolhas from '../componentes/HeroFolhas.vue'
 
 const aba = ref('tratamentos')
+usarDeslizar(aba, ['tratamentos', 'estoque'])
 const terminadosAbertos = ref(false)
 const doDia = computed(() => diaComSituacao(estado, hoje.value, hoje.value, agoraMin.value))
 
@@ -108,21 +110,26 @@ const resumo = computed(() => {
 
     <section v-for="g in grupos" :key="g.nome" class="grupo">
       <span class="rotulo">{{ g.nome }}</span>
-      <div class="grade-2">
+      <div class="lista-cartoes">
         <button v-for="c in g.itens" :key="c.r.id" type="button" class="bloco rem" :aria-label="`Abrir ${c.nome}: ${c.freq}, ${c.hoje}`" @click="abrir('remedio', { id: c.r.id })">
-          <span class="rem-topo">
-            <span class="quadro-icone pequeno"><Icone :nome="c.r.forma" :tam="18" /></span>
-            <span v-if="c.dosesHoje" class="rem-doses num"><b>{{ c.feitasHoje }} de {{ c.dosesHoje }}</b>doses hoje</span>
-            <span v-else class="rem-doses">Não tem hoje</span>
+          <span class="rem-cabeca">
+            <span class="quadro-icone"><Icone :nome="c.r.forma" :tam="20" /></span>
+            <span class="rem-titulo">
+              <span class="rem-nome">{{ c.nome }}</span>
+              <span class="rem-sub">{{ forma(c.r.forma).nome }} · {{ c.freqDose }}</span>
+            </span>
+            <span v-if="c.dosesHoje" class="rem-doses num" :class="{ completo: c.feitasHoje === c.dosesHoje }"><b>{{ c.feitasHoje }}/{{ c.dosesHoje }}</b>hoje</span>
+            <span v-else class="rem-doses"><small>Não tem hoje</small></span>
           </span>
-          <span class="rem-nome">{{ c.nome }}</span>
-          <span class="miudo">{{ forma(c.r.forma).nome.toLowerCase() }}</span>
-          <span class="rem-freq">{{ c.freqDose }}</span>
-          <span class="horas"><span v-for="h in c.horas" :key="h.h" class="bloco-hora num">{{ h.h }}<i v-if="h.dose">· {{ h.dose }}</i></span></span>
-          <span class="chip rem-dur num">{{ c.dur }}</span>
-          <span v-if="c.estoquePe" class="miudo num">{{ c.estoquePe }}</span>
-          <span v-if="c.est.repor" class="chip atencao rem-aviso"><Icone nome="atencao" :tam="13" :traco="1.8" />Hora de repor</span>
-          <span v-else-if="c.est.acabando" class="info-neutra"><Icone nome="info" :tam="14" :traco="1.6" />Você marcou o frasco como "acabando"</span>
+          <span class="rem-meio">
+            <span class="horas"><span v-for="h in c.horas" :key="h.h" class="bloco-hora num">{{ h.h }}<i v-if="h.dose">· {{ h.dose }}</i></span></span>
+            <span v-if="c.dur !== 'Uso contínuo'" class="chip contorno num">{{ c.dur }}</span>
+          </span>
+          <span v-if="c.estoquePe || c.est.repor || c.est.acabando" class="rem-pe">
+            <span class="num">{{ c.estoquePe || 'Sem estoque anotado' }}</span>
+            <span v-if="c.est.repor" class="chip atencao"><Icone nome="atencao" :tam="13" :traco="1.8" />Hora de repor</span>
+            <span v-else-if="c.est.acabando" class="chip contorno"><Icone nome="info" :tam="13" :traco="1.6" />Acabando</span>
+          </span>
         </button>
       </div>
     </section>
@@ -177,12 +184,15 @@ const resumo = computed(() => {
 
     <section v-if="contados.length" class="grupo">
       <span class="rotulo">Contados</span>
-      <div class="grade-2">
+      <div class="lista-cartoes">
         <button v-for="e in contados" :key="e.r.id" type="button" class="bloco est" :aria-label="`${e.nome}: ${e.qtd}, ${e.unid}`" @click="abrir('remedio', { id: e.r.id })">
-          <strong class="est-nome">{{ e.nome }}</strong>
-          <small class="miudo">{{ e.sub }}</small>
+          <span class="quadro-icone"><Icone :nome="e.r.forma" :tam="20" /></span>
+          <span class="rem-titulo">
+            <span class="rem-nome">{{ e.nome }}</span>
+            <span class="rem-sub">{{ e.sub }}</span>
+            <span v-if="e.repor" class="chip atencao est-aviso"><Icone nome="atencao" :tam="13" :traco="1.8" />Hora de repor</span>
+          </span>
           <span class="est-qtd"><b class="num">{{ e.qtd }}</b><small class="num">{{ e.unid }}</small></span>
-          <span v-if="e.repor" class="chip atencao rem-aviso"><Icone nome="atencao" :tam="13" :traco="1.8" />Hora de repor</span>
         </button>
       </div>
     </section>
@@ -222,17 +232,22 @@ const resumo = computed(() => {
 .estoque-hero strong { font-size: 18px; font-weight: 800; }
 .estoque-hero small { font-size: 13px; opacity: 0.85; }
 
-.rem { text-align: left; gap: 6px; align-items: stretch; }
-.rem-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; margin-bottom: 2px; }
-.rem-doses { display: flex; flex-direction: column; align-items: flex-end; font-size: 11px; font-weight: 600; color: var(--apoio); text-align: right; }
-.rem-doses b { font-size: 18px; line-height: 22px; font-weight: 800; color: var(--texto); }
-.rem-nome { font-size: 16px; line-height: 20px; font-weight: 800; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.rem-freq { font-size: 13px; font-weight: 600; color: var(--apoio); }
+.lista-cartoes { display: grid; grid-template-columns: 1fr; gap: 10px; }
+@media (min-width: 640px) { .lista-cartoes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1200px) { .lista-cartoes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.rem { text-align: left; gap: 12px; padding: 14px 16px; }
+.rem-cabeca { display: flex; align-items: center; gap: 12px; }
+.rem-titulo { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.rem-nome { font-size: 16px; line-height: 20px; font-weight: 800; overflow-wrap: anywhere; }
+.rem-sub { font-size: 13px; color: var(--apoio); }
+.rem-doses { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 54px; min-height: 48px; padding: 4px 8px; border-radius: 14px; background: var(--cartao-2); font-size: 11px; font-weight: 700; color: var(--apoio); flex-shrink: 0; text-align: center; }
+.rem-doses b { font-size: 17px; line-height: 20px; font-weight: 800; color: var(--texto); }
+.rem-doses.completo { background: var(--chip); color: var(--sobre-chip); }
+.rem-doses.completo b { color: var(--sobre-chip); }
+.rem-doses small { font-size: 11px; line-height: 14px; }
+.rem-meio { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .horas { display: flex; flex-wrap: wrap; gap: 6px; }
-.rem-dur { align-self: flex-start; }
-.rem-aviso { align-self: flex-start; white-space: normal; }
-.info-neutra { display: flex; gap: 6px; align-items: flex-start; padding: 8px 10px; border-radius: 12px; background: var(--cartao-2); font-size: 12px; font-weight: 600; }
-.info-neutra svg { flex-shrink: 0; margin-top: 1px; }
+.rem-pe { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--borda); font-size: 13px; font-weight: 600; color: var(--apoio); }
 
 .sos-bloco { gap: 12px; }
 .sos-item { display: flex; flex-direction: column; gap: 10px; }
@@ -243,11 +258,11 @@ const resumo = computed(() => {
 .sos-texto small { font-size: 12px; font-weight: 600; }
 .sos-linha .botao { flex-shrink: 0; }
 
-.est { text-align: left; gap: 4px; min-height: 120px; }
-.est-nome { font-size: 15px; font-weight: 800; overflow-wrap: anywhere; }
-.est-qtd { display: flex; align-items: baseline; gap: 6px; margin-top: auto; padding-top: 6px; }
-.est-qtd b { font-size: 30px; line-height: 32px; font-weight: 800; letter-spacing: -0.02em; }
-.est-qtd small { font-size: 13px; font-weight: 600; color: var(--apoio); }
+.est { flex-direction: row; align-items: center; gap: 12px; text-align: left; padding: 14px 16px; }
+.est-aviso { align-self: flex-start; margin-top: 4px; }
+.est-qtd { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; text-align: right; }
+.est-qtd b { font-size: 28px; line-height: 30px; font-weight: 800; letter-spacing: -0.02em; }
+.est-qtd small { font-size: 12px; font-weight: 600; color: var(--apoio); }
 .niveis { gap: 0; padding: 4px 16px; }
 .nivel { display: flex; flex-direction: column; gap: 10px; padding: 12px 0; }
 .nivel + .nivel { border-top: 1px solid var(--borda); }

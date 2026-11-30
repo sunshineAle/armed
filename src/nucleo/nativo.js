@@ -1,7 +1,7 @@
 // Capa Android: agenda os lembretes no próprio Android, para tocarem com o app fechado
 // e o celular bloqueado. No navegador nada disto roda (o web app segue com avisos.js).
-import { watch } from 'vue'
-import { Capacitor } from '@capacitor/core'
+import { watch, reactive } from 'vue'
+import { Capacitor, registerPlugin } from '@capacitor/core'
 import { LocalNotifications } from '@capacitor/local-notifications'
 import { App } from '@capacitor/app'
 import { estado, relogio, hoje, agoraMin } from './dados.js'
@@ -101,8 +101,43 @@ export function reagendar() {
   return fila
 }
 
+// Ícone da tela inicial acompanha o tema (identidade-temas.md, seção 4). Plugin próprio: IconeTemaPlugin.java.
+const IconeTema = registerPlugin('IconeTema')
+async function iconeDoTema(t) {
+  const tema = t || 'ervas'
+  try { const r = await IconeTema.atual(); if (r.tema !== tema) await IconeTema.trocar({ tema }) } catch { /* fica o ícone anterior */ }
+}
+
+// Atualizar pelo próprio app (anotação 14): confere os lançamentos do GitHub e baixa o APK novo.
+// Só faz uma consulta pública ao GitHub; nenhum dado do app sai do aparelho.
+const LANCAMENTOS = 'https://api.github.com/repos/sunshineAle/armed/releases/latest'
+export const atualizacao = reactive({ procurando: false, nova: null, emDia: false, erro: '', versao: '', codigo: 0 })
+export async function procurarAtualizacao() {
+  if (!nativo) return
+  atualizacao.procurando = true; atualizacao.erro = ''; atualizacao.emDia = false
+  try {
+    const info = await App.getInfo()
+    atualizacao.versao = info.version; atualizacao.codigo = Number(info.build) || 0
+    const r = await fetch(LANCAMENTOS, { headers: { Accept: 'application/vnd.github+json' } })
+    if (!r.ok) throw new Error('sem resposta')
+    const l = await r.json()
+    const codigo = Number(String(l.tag_name || '').split('-').pop()) || 0
+    const apk = (l.assets || []).find((a) => a.name.endsWith('.apk'))
+    if (apk && codigo > atualizacao.codigo) {
+      atualizacao.nova = { versao: String(l.tag_name).split('-')[1] || '', codigo, url: apk.browser_download_url }
+    } else { atualizacao.nova = null; atualizacao.emDia = true }
+    try { localStorage.setItem('airmed-atualizacao-em', String(Date.now())) } catch { /* ok */ }
+  } catch { atualizacao.erro = 'Não deu para procurar agora. Confira a internet e tente de novo.' }
+  finally { atualizacao.procurando = false }
+}
+// Abre o download no navegador do Android; depois é só tocar no arquivo e em "Atualizar".
+export function baixarAtualizacao() { if (atualizacao.nova) window.location.assign(atualizacao.nova.url) }
+
 export function iniciarNativo() {
   if (!nativo) return
+  watch(() => estado.prefs.tema, iconeDoTema, { immediate: true })
+  // No máximo uma consulta por dia, ao abrir o app.
+  try { if (Date.now() - Number(localStorage.getItem('airmed-atualizacao-em') || 0) > 864e5) setTimeout(procurarAtualizacao, 4000) } catch { /* ok */ }
   let espera
   const depois = () => { clearTimeout(espera); espera = setTimeout(reagendar, 800) }
   watch(() => [estado.remedios, estado.rotinas, estado.registros, estado.adiados, estado.prefs.nomeNaNotificacao, estado.iniciado], depois, { deep: true })

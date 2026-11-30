@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Roseta de 7, tema ervas (gerado por scripts/gerar-icones.py). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="120" android:viewportHeight="120">
+    <group android:scaleX="0.78" android:scaleY="0.78" android:pivotX="60" android:pivotY="60">
+        <group android:rotation="0.00" android:pivotX="60" android:pivotY="60">
+            <group android:translateX="60" android:translateY="47">
+                <path android:pathData="M0,0 C10,-9.6 10,-24 0,-32 C-10,-24 -10,-9.6 0,0Z">
+                    <aapt:attr name="android:fillColor">
+                        <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="-32"
+                            android:startColor="#DAE7D6" android:endColor="#FFFFFF" />
+                    </aapt:attr>
+                </path>
+            </group>
+        </group>
+        <group android:rotation="51.43" android:pivotX="60" android:pivotY="60">
+            <group android:translateX="60" android:translateY="47">
+                <path android:pathData="M0,0 C10,-9.6 10,-24 0,-32 C-10,-24 -10,-9.6 0,0Z">
+                    <aapt:attr name="android:fillColor">
+                        <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="-32"
+                            android:startColor="#DAE7D6" android:endColor="#FFFFFF" />
+                    </aapt:attr>
+                </path>
+            </group>
+        </group>
+        <group android:rotation="102.86" android:pivotX="60" android:pivotY="60">
+            <group android:translateX="60" android:translateY="47">
+                <path android:pathData="M0,0 C10,-9.6 10,-24 0,-32 C-10,-24 -10,-9.6 0,0Z">
+                    <aapt:attr name="android:fillColor">
+                        <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="-32"
+                            android:startColor="#DAE7D6" android:endColor="#FFFFFF" />
+                    </aapt:attr>
+                </path>
+            </group>
+        </group>
+        <group android:rotation="154.29" android:pivotX="60" android:pivotY="60">
+            <group android:translateX="60" android:translateY="47">
+                <path android:pathData="M0,0 C10,-9.6 10,-24 0,-32 C-10,-24 -10,-9.6 0,0Z">
+                    <aapt:attr name="android:fillColor">
+                        <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="-32"
+                            android:startColor="#DAE7D6" android:endColor="#FFFFFF" />
+                    </aapt:attr>
+                </path>
+            </group>
+        </group>
+        <group android:rotation="205.71" android:pivotX="60" android:pivotY="60">
+            <group android:translateX="60" android:translateY="47">
+                <path android:pathData="M0,0 C10,-9.6 10,-24 0,-32 C-10,-24 -10,-9.6 0,0Z">
+                    <aapt:attr name="android:fillColor">
+                        <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="-32"
+                            android:startColor="#DAE7D6" android:endColor="#FFFFFF" />
+                    </aapt:attr>
+                </path>
+            </group>
+        </group>
+        <group android:rotation="257.14" android:pivotX="60" android:pivotY="60">
+            <group android:translateX="60" android:translateY="47">
+                <path android:pathData="M0,0 C10,-9.6 10,-24 0,-32 C-10,-24 -10,-9.6 0,0Z">
+                    <aapt:attr name="android:fillColor">
+                        <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="-32"
+                            android:startColor="#DAE7D6" android:endColor="#FFFFFF" />
+                    </aapt:attr>
+                </path>
+            </group>
+        </group>
+        <group android:rotation="308.57" android:pivotX="60" android:pivotY="60">
+            <group android:translateX="60" android:translateY="47">
+                <path android:pathData="M0,0 C10,-9.6 10,-24 0,-32 C-10,-24 -10,-9.6 0,0Z">
+                    <aapt:attr name="android:fillColor">
+                        <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="-32"
+                            android:startColor="#DAE7D6" android:endColor="#FFFFFF" />
+                    </aapt:attr>
+                </path>
+            </group>
+        </group>
+        <path android:pathData="M48,60a12,12 0,1 0,24 0a12,12 0,1 0,-24 0">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="radial" android:centerX="55" android:centerY="55" android:gradientRadius="16"
+                    android:startColor="#FFFFFF" android:centerColor="#7FA27B" android:endColor="#7FA27B" />
+            </aapt:attr>
+        </path>
+    </group>
+</vector>

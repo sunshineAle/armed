@@ -503,7 +503,7 @@ function irCodigo() { erro.value = ''; codigoDigitado.value = ''; modo.value = '
 </template>
 
 <style scoped>
-.acesso { min-height: 100dvh; max-width: 440px; margin: 0 auto; padding: 28px 24px 20px; display: flex; flex-direction: column; gap: 22px; }
+.acesso { min-height: 100dvh; max-width: 440px; margin: 0 auto; padding: calc(24px + var(--topo-seguro)) 20px 20px; display: flex; flex-direction: column; gap: 22px; }
 .topo { display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 12px; }
 .marca { width: 96px; height: 96px; border-radius: 28px; background: var(--hero); box-shadow: var(--sombra-hero); display: flex; align-items: center; justify-content: center; }
 .nome-app { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; }

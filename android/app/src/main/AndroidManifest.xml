@@ -17,12 +17,64 @@
             android:launchMode="singleTask"
             android:exported="true">
 
+        </activity>
+
+        <!-- Um ícone por tema (identidade-temas.md, seção 4): só um destes fica ligado. Troca: IconeTemaPlugin. -->
+        <activity-alias
+            android:name=".TemaErvas"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_tema_ervas"
+            android:roundIcon="@mipmap/ic_tema_ervas"
+            android:label="@string/app_name"
+            android:enabled="true"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+        </activity-alias>
 
-        </activity>
+        <activity-alias
+            android:name=".TemaManto"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_tema_manto"
+            android:roundIcon="@mipmap/ic_tema_manto"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".TemaPoco"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_tema_poco"
+            android:roundIcon="@mipmap/ic_tema_poco"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".TemaFlores"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_tema_flores"
+            android:roundIcon="@mipmap/ic_tema_flores"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <provider
             android:name="androidx.core.content.FileProvider"
