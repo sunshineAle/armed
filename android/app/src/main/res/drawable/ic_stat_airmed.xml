@@ -1,10 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ícone pequeno da notificação: o anel de ervas em branco (o Android pinta). -->
+<!-- Ícone pequeno da notificação: a Roseta de 7 em branco (o Android pinta). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp"
-    android:viewportWidth="64" android:viewportHeight="64">
-    <path android:pathData="M32,8a24,24 0,1 1,-22.7 16.1"
-        android:strokeColor="#FFFFFFFF" android:strokeWidth="5" android:strokeLineCap="round" />
-    <path android:pathData="M32,46V30M32,36c-5,0 -9,-4 -9,-9 5,0 9,4 9,9M32,31c5,0 9,-4 9,-9 -5,0 -9,4 -9,9"
-        android:strokeColor="#FFFFFFFF" android:strokeWidth="4.5" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    android:width="24dp" android:height="24dp" android:viewportWidth="120" android:viewportHeight="120">
+    <group android:rotation="0.00" android:pivotX="60" android:pivotY="60">
+        <group android:translateX="60" android:translateY="47"><path android:fillColor="#FFFFFFFF" android:pathData="M0,0 C10,-9.6 10,-24 0,-32 C-10,-24 -10,-9.6 0,0Z" /></group>
+    </group>
+    <group android:rotation="51.43" android:pivotX="60" android:pivotY="60">
+        <group android:translateX="60" android:translateY="47"><path android:fillColor="#FFFFFFFF" android:pathData="M0,0 C10,-9.6 10,-24 0,-32 C-10,-24 -10,-9.6 0,0Z" /></group>
+    </group>
+    <group android:rotation="102.86" android:pivotX="60" android:pivotY="60">
+        <group android:translateX="60" android:translateY="47"><path android:fillColor="#FFFFFFFF" android:pathData="M0,0 C10,-9.6 10,-24 0,-32 C-10,-24 -10,-9.6 0,0Z" /></group>
+    </group>
+    <group android:rotation="154.29" android:pivotX="60" android:pivotY="60">
+        <group android:translateX="60" android:translateY="47"><path android:fillColor="#FFFFFFFF" android:pathData="M0,0 C10,-9.6 10,-24 0,-32 C-10,-24 -10,-9.6 0,0Z" /></group>
+    </group>
+    <group android:rotation="205.71" android:pivotX="60" android:pivotY="60">
+        <group android:translateX="60" android:translateY="47"><path android:fillColor="#FFFFFFFF" android:pathData="M0,0 C10,-9.6 10,-24 0,-32 C-10,-24 -10,-9.6 0,0Z" /></group>
+    </group>
+    <group android:rotation="257.14" android:pivotX="60" android:pivotY="60">
+        <group android:translateX="60" android:translateY="47"><path android:fillColor="#FFFFFFFF" android:pathData="M0,0 C10,-9.6 10,-24 0,-32 C-10,-24 -10,-9.6 0,0Z" /></group>
+    </group>
+    <group android:rotation="308.57" android:pivotX="60" android:pivotY="60">
+        <group android:translateX="60" android:translateY="47"><path android:fillColor="#FFFFFFFF" android:pathData="M0,0 C10,-9.6 10,-24 0,-32 C-10,-24 -10,-9.6 0,0Z" /></group>
+    </group>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M49,60a11,11 0,1 0,22 0a11,11 0,1 0,-22 0" />
 </vector>

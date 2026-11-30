@@ -7,10 +7,12 @@ import { NIVEIS_ROTINA } from '../nucleo/formas.js'
 import { abrir, avisar } from '../nucleo/ui.js'
 import { iconeCategoria } from '../componentes/icones.js'
 import Icone from '../componentes/Icone.vue'
+import { usarDeslizar } from '../nucleo/deslizar.js'
 import Roseta from '../componentes/Roseta.vue'
 import HeroFolhas from '../componentes/HeroFolhas.vue'
 
 const aba = ref('lista')
+usarDeslizar(aba, ['lista', 'semana'])
 const doDia = computed(() => diaComSituacao(estado, hoje.value, hoje.value, agoraMin.value).filter((o) => o.tipo === 'rot'))
 const hojeIdx = computed(() => diaSemana(hoje.value))
 

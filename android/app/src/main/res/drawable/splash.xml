@@ -2,5 +2,5 @@
 <!-- Abertura do app: fundo verde do tema Ervas com o anel de ervas no centro. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/ic_launcher_background" />
-    <item android:drawable="@drawable/airmed_foreground" android:gravity="center" android:width="216dp" android:height="216dp" />
+    <item android:drawable="@drawable/roseta_ervas" android:gravity="center" android:width="216dp" android:height="216dp" />
 </layer-list>

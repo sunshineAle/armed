@@ -7,6 +7,7 @@ import { forma, nomeCompleto } from '../nucleo/formas.js'
 import { abrir, avisar } from '../nucleo/ui.js'
 import { diasSemBackup, backupDevido } from '../nucleo/backup.js'
 import { permEstado, pedirPermissao, notificar } from '../nucleo/avisos.js'
+import { atualizacao, baixarAtualizacao } from '../nucleo/nativo.js'
 import Icone from '../componentes/Icone.vue'
 import Roseta from '../componentes/Roseta.vue'
 import HeroFolhas from '../componentes/HeroFolhas.vue'
@@ -170,6 +171,11 @@ const icone = (l) => (l.tipo === 'rem' ? 'capsula' : 'rotina')
     <Icone nome="lembrar" :tam="16" :traco="1.6" />
     <span style="flex:1">Ligue as notificações para o Airmed avisar na hora.</span>
     <button type="button" @click="ligarNotificacoes">Ligar</button>
+  </div>
+  <div v-if="atualizacao.nova" class="faixa info solta lembrete-backup">
+    <Icone nome="baixar" :tam="16" :traco="1.8" />
+    <span style="flex:1">Tem versão nova do Airmed.</span>
+    <button type="button" @click="baixarAtualizacao">Atualizar</button>
   </div>
   <div v-if="lembreteBackup" class="faixa info solta lembrete-backup">
     <Icone nome="info" :tam="16" :traco="1.6" />

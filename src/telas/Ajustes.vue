@@ -14,7 +14,7 @@ import { TEMAS, MODOS } from '../nucleo/temas.js'
 import HeroFolhas from '../componentes/HeroFolhas.vue'
 import { instalacao, instalarApp, ehApple } from '../nucleo/instalacao.js'
 import Icone from '../componentes/Icone.vue'
-import { nativo } from '../nucleo/nativo.js'
+import { nativo, atualizacao, procurarAtualizacao, baixarAtualizacao } from '../nucleo/nativo.js'
 import { VERSAO } from '../config.js'
 
 const perm = permEstado
@@ -195,6 +195,21 @@ function zerar() { apagarAcesso(); esquecerNuvem(); apagarTudo(); confirma.value
       </div>
     </div>
     <p class="nota">Tudo fica guardado só neste aparelho. Nada é enviado para servidor.</p>
+  </section>
+
+  <section v-if="nativo" class="bloco lista-bloco">
+    <h3>Atualização</h3>
+    <div class="linha sem-toque">
+      <span class="quadro-icone pequeno"><Icone nome="baixar" :tam="18" /></span>
+      <span class="linha-texto">
+        <b>{{ atualizacao.nova ? `Versão nova: ${atualizacao.nova.versao} (montagem ${atualizacao.nova.codigo})` : 'Versão deste app' }}</b>
+        <small class="num">{{ VERSAO }}{{ atualizacao.codigo ? ` · montagem ${atualizacao.codigo}` : '' }}{{ atualizacao.emDia ? ' · em dia' : '' }}</small>
+      </span>
+    </div>
+    <button v-if="atualizacao.nova" type="button" class="botao cheio" @click="baixarAtualizacao">Baixar e atualizar</button>
+    <button v-else type="button" class="botao suave" :disabled="atualizacao.procurando" @click="procurarAtualizacao">{{ atualizacao.procurando ? 'Procurando…' : 'Procurar atualização' }}</button>
+    <p v-if="atualizacao.erro" class="erro" role="alert">{{ atualizacao.erro }}</p>
+    <p class="nota">O download abre no navegador. Depois, toque no arquivo e em "Atualizar": seus dados continuam no aparelho.</p>
   </section>
 
   <section class="sobre">
