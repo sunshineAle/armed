@@ -2,6 +2,17 @@
 // Ícones de traço 1,5, 24×24, em currentColor.
 defineProps({ nome: String, tam: { type: Number, default: 22 }, traco: { type: Number, default: 1.5 } })
 const D = {
+  inicio: '<path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/>',
+  linhas: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+  engrenagem: '<path d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM4 12h2M18 12h2M12 4v2M12 18v2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4"/>',
+  corpo: '<path d="M12 5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM5 9l7 2 7-2M12 11v5l-3 6M12 16l3 6"/>',
+  relogio: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  restaurar: '<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5"/><path d="M3.5 3.5v5h5"/>',
+  fechar: '<path d="M6 6l12 12M18 6 6 18"/>',
+  sino: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 21h4"/>',
+  som: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
+  chave: '<circle cx="8" cy="14" r="4"/><path d="m11 11 8.5-8.5M16 6l2.5 2.5M14 8l2 2"/>',
+  arquivo: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>',
   hoje: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M2.5 12h2M19.5 12h2M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
   capsula: '<path d="M10.5 20.5 3.5 13.5a5 5 0 0 1 7-7l7 7a5 5 0 0 1-7 7Z"/><path d="m8.5 8.5 7 7"/>',
   rotina: '<path d="M17 2.5l3.5 3.5-3.5 3.5"/><path d="M3.5 11.5v-1A4.5 4.5 0 0 1 8 6h12.5"/><path d="M7 21.5 3.5 18 7 14.5"/><path d="M20.5 12.5v1A4.5 4.5 0 0 1 16 18H3.5"/>',

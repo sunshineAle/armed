@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core'
 // Backup no Google Drive sem servidor: conexão, envio conferido, lista, download e exclusão protegida.
 import { reactive } from 'vue'
 import { google } from './google.js'
@@ -14,7 +15,8 @@ function gravar() {
   const { ocupado, ...resto } = nuvem
   try { localStorage.setItem(CHAVE, JSON.stringify(resto)) } catch { /* ignora */ }
 }
-export const nuvemDisponivel = () => google.configurado()
+// Na capa Android o Google não deixa entrar por dentro do app (WebView): por enquanto o Drive fica só no navegador.
+export const nuvemDisponivel = () => !Capacitor.isNativePlatform() && google.configurado()
 export const prepararNuvem = () => google.preparar()
 export const temSessaoNuvem = () => google.temSessao()
 

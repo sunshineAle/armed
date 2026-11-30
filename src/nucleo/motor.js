@@ -1,7 +1,7 @@
 // Motor de lembrete compartilhado por remédios e rotinas.
 // Regra da casa: o Airmed organiza e lembra. Nunca calcula, sugere nem bloqueia dose.
 import { minutos, deMin, somaDias, difDias, diaSemana, inicioSemana, DIAS_CURTOS, dataISO, minDe } from './tempo.js'
-import { doseTexto, forma, numero } from './formas.js'
+import { doseTexto, forma, numero, nomeCompleto } from './formas.js'
 
 export const MARGEM_ROTINA = 60 // minutos de margem no "lembrar e cobrar"
 export const PERTO_DO_FIM = 15 // minutos antes de a janela fechar
@@ -62,7 +62,7 @@ export function ocorrenciasDoDia(estado, data) {
       const qtd = h.dose ?? r.dose ?? 1
       lista.push({
         chave: `rem:${r.id}:${data}:${h.h}`, tipo: 'rem', refId: r.id, data, hora: h.h,
-        titulo: r.nome, detalhe: doseTexto(qtd, r.forma), qtd, forma: r.forma,
+        titulo: nomeCompleto(r), detalhe: doseTexto(qtd, r.forma), qtd, forma: r.forma,
         verbo: forma(r.forma).verbo, janela: r.janela ?? 60, obs: r.obs || '', categoria: 'Remédios',
       })
     }
@@ -138,6 +138,28 @@ export function resumoSemana(estado, hoje) {
     })
   })
 }
+
+// Roseta da semana (gráfico da tela Hoje e de Rotinas): uma folha por dia, de segunda a domingo.
+// Contam os remédios e as rotinas de "lembrar e cobrar"; hábitos e "só lembrar" descansam.
+// Folha cheia = 80% ou mais feito; meia folha = algo feito; vazia = nada feito (ou nada para contar).
+// O dia de hoje ganha o contorno tracejado (só ele).
+export const CHEIO_A_PARTIR = 0.8
+export function rosetaSemana(estado, hoje) {
+  const reg = new Map(estado.registros.map((g) => [g.chave, g]))
+  const seg = inicioSemana(hoje)
+  return Array.from({ length: 7 }, (_, i) => {
+    const data = somaDias(seg, i)
+    const ehHoje = data === hoje
+    if (data > hoje) return { data, estado: 'vazio', hoje: false, futuro: true, feitos: 0, total: 0 }
+    const contam = ocorrenciasDoDia(estado, data).filter((o) => o.tipo === 'rem' || o.nivel === 'cobrar')
+    const feitos = contam.filter((o) => reg.get(o.chave)?.estado === 'feito').length
+    const total = contam.length
+    const parte = total ? feitos / total : 0
+    const est = total && parte >= CHEIO_A_PARTIR ? 'cheio' : feitos > 0 ? 'meio' : 'vazio'
+    return { data, estado: est, hoje: ehHoje, futuro: false, feitos, total }
+  })
+}
+export const diasCuidados = (roseta) => roseta.filter((d) => d.estado === 'cheio').length
 
 export function frequenciaTexto(r) {
   const rep = r.repete || { tipo: 'diario' }
@@ -217,7 +239,7 @@ export function estoqueInfo(estado, r, hoje) {
   const texto = dias === null ? `Estoque: ${qtd}` : `Estoque: ${qtd}, dá para uns ${dias} dias`
   const aviso = r.avisoReposicao ?? 7
   const repor = dias !== null && dias <= aviso
-    ? (dias <= 0 ? 'acabou · hora de repor' : `acaba em uns ${dias} dias · hora de repor`)
+    ? (dias <= 0 ? 'acabou · hora de repor' : (dias === 1 ? 'acaba amanhã · hora de repor' : `acaba em uns ${dias} dias · hora de repor`))
     : ''
   return { texto, repor, dias }
 }

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Airmed</string>
+    <string name="title_activity_main">Airmed</string>
+    <string name="package_name">com.altdesigncreative.airmed</string>
+    <string name="custom_url_scheme">com.altdesigncreative.airmed</string>
+</resources>

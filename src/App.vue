@@ -1,6 +1,8 @@
 <script setup>
 import { computed, watchEffect, ref, onMounted } from 'vue'
 import { estado } from './nucleo/dados.js'
+import { TEMAS } from './nucleo/temas.js'
+import Roseta from './componentes/Roseta.vue'
 import { ui, irPara, abrir } from './nucleo/ui.js'
 import Icone from './componentes/Icone.vue'
 import Hoje from './telas/Hoje.vue'
@@ -26,10 +28,10 @@ const orientacao = orientacaoInstalacao()
 const TELAS = { hoje: Hoje, remedios: Remedios, rotinas: Rotinas, ajustes: Ajustes }
 const JANELAS = { mais: Mais, remedio: CadastroRemedio, rotina: CadastroRotina, detalhe: Detalhe, backup: Backup, seguranca: Seguranca, copias: CopiasDrive, backupRapido: BackupRapido }
 const itens = [
-  { id: 'hoje', nome: 'Hoje', icone: 'hoje' },
+  { id: 'hoje', nome: 'Hoje', icone: 'inicio' },
   { id: 'remedios', nome: 'Remédios', icone: 'capsula' },
-  { id: 'rotinas', nome: 'Rotinas', icone: 'rotina' },
-  { id: 'ajustes', nome: 'Ajustes', icone: 'ajustes' },
+  { id: 'rotinas', nome: 'Rotinas', icone: 'linhas' },
+  { id: 'ajustes', nome: 'Ajustes', icone: 'engrenagem' },
 ]
 
 // Tema: segue o que a pessoa escolheu; "sistema" acompanha o aparelho.
@@ -40,9 +42,12 @@ onMounted(() => {
   m.addEventListener('change', (e) => { sistemaEscuro.value = e.matches })
 })
 const modo = computed(() => (estado.prefs.modo === 'sistema' ? (sistemaEscuro.value ? 'escuro' : 'claro') : estado.prefs.modo))
+// Tema (Ervas, Manto, Poço de Sláine, Flores): a cor da barra do sistema acompanha o fundo do tema.
 watchEffect(() => {
-  document.documentElement.dataset.modo = modo.value
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', modo.value === 'escuro' ? '#111915' : '#F5F8F2')
+  const raiz = document.documentElement
+  raiz.dataset.modo = modo.value
+  raiz.dataset.tema = TEMAS.some((t) => t.id === estado.prefs.tema) ? estado.prefs.tema : 'ervas'
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(raiz).getPropertyValue('--fundo').trim() || '#F5F8F2')
 })
 </script>
 
@@ -53,10 +58,10 @@ watchEffect(() => {
       <component :is="TELAS[ui.tela]" />
     </main>
     <nav class="barra" aria-label="Navegação principal">
-      <div class="barra-marca"><Icone nome="marca" :tam="24" :traco="1.8" /> Airmed</div>
+      <div class="barra-marca"><Roseta :tam="28" /> Airmed</div>
       <template v-for="(it, i) in itens" :key="it.id">
         <button v-if="i === 2" type="button" class="barra-mais" aria-label="Adicionar remédio, rotina ou SOS" @click="abrir('mais')">
-          <Icone nome="mais" :tam="26" :traco="2" />
+          <Icone nome="mais" :tam="24" :traco="2" />
         </button>
         <button type="button" class="barra-item" :aria-current="ui.tela === it.id ? 'page' : undefined" @click="irPara(it.id)">
           <span><Icone :nome="it.icone" /></span>{{ it.nome }}

@@ -1,0 +1,79 @@
+name: Montar APK de teste (Android)
+# Monta o Airmed com a capa Android e publica o APK em Releases, para instalar direto no celular.
+# A chave de assinatura fica só nos segredos do repositório (AIRMED_CHAVE_B64 e AIRMED_CHAVE_SENHA).
+# Sempre a mesma chave: assim cada APK novo instala por cima do anterior, sem perder os dados.
+on:
+  push:
+    branches: [main, 'apk-*']
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Conferir a chave de assinatura
+        env:
+          CHAVE: ${{ secrets.AIRMED_CHAVE_B64 }}
+          SENHA: ${{ secrets.AIRMED_CHAVE_SENHA }}
+        run: |
+          if [ -z "$CHAVE" ] || [ -z "$SENHA" ]; then
+            echo "::warning::Sem os segredos AIRMED_CHAVE_B64 e AIRMED_CHAVE_SENHA: monta só para conferir, sem publicar."
+            echo "SEM_CHAVE=1" >> "$GITHUB_ENV"
+          else
+            echo "$CHAVE" | base64 -d > "$RUNNER_TEMP/airmed.p12"
+          fi
+      - name: Instalar
+        run: npm ci
+      - name: Testar o motor de lembrete
+        run: npm test
+      - name: Compilar o web app
+        run: npm run build
+      - name: Passar para a capa Android
+        run: npx cap sync android
+      - name: Montar o APK
+        working-directory: android
+        env:
+          AIRMED_CHAVE_SENHA: ${{ secrets.AIRMED_CHAVE_SENHA }}
+          AIRMED_VERSAO_CODIGO: ${{ github.run_number }}
+        run: |
+          export AIRMED_VERSAO_NOME="$(node -p "require('../package.json').version")"
+          if [ -f "$RUNNER_TEMP/airmed.p12" ]; then export AIRMED_CHAVE_ARQUIVO="$RUNNER_TEMP/airmed.p12"; fi
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+      - name: Publicar em Releases
+        if: env.SEM_CHAVE != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSAO="$(node -p "require('./package.json').version")"
+          RAMO="${GITHUB_REF_NAME//\//-}"
+          TAG="apk-${VERSAO}-${GITHUB_RUN_NUMBER}"
+          cp android/app/build/outputs/apk/release/app-release.apk "Airmed-${VERSAO}-teste.apk"
+          NOTAS="APK de teste do Airmed ${VERSAO} (montagem ${GITHUB_RUN_NUMBER}, ramo ${RAMO}). Instale direto no Android: baixe o arquivo .apk abaixo, abra e permita instalar de fonte desconhecida. Cada APK novo instala por cima do anterior, sem perder os dados."
+          if [ "$GITHUB_REF_NAME" = "main" ]; then
+            gh release create "$TAG" "Airmed-${VERSAO}-teste.apk" --target "$GITHUB_SHA" --title "Airmed ${VERSAO} · teste ${GITHUB_RUN_NUMBER}" --notes "$NOTAS" --latest
+          else
+            gh release create "$TAG" "Airmed-${VERSAO}-teste.apk" --target "$GITHUB_SHA" --title "Airmed ${VERSAO} · teste ${GITHUB_RUN_NUMBER} (${RAMO})" --notes "$NOTAS" --prerelease
+          fi
+      - name: Avisar que faltou a chave
+        if: env.SEM_CHAVE == '1'
+        run: |
+          echo "::error::O APK montou, mas não foi publicado: faltam os segredos da chave de assinatura."
+          exit 1
+      - name: Remover a chave
+        if: always()
+        run: rm -f "$RUNNER_TEMP/airmed.p12"

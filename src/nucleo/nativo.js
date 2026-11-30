@@ -1,0 +1,137 @@
+// Capa Android: agenda os lembretes no próprio Android, para tocarem com o app fechado
+// e o celular bloqueado. No navegador nada disto roda (o web app segue com avisos.js).
+import { watch } from 'vue'
+import { Capacitor } from '@capacitor/core'
+import { LocalNotifications } from '@capacitor/local-notifications'
+import { App } from '@capacitor/app'
+import { estado, relogio, hoje, agoraMin } from './dados.js'
+import { diaComSituacao, fimDaJanela, PERTO_DO_FIM } from './motor.js'
+import { somaDias, deISO, minutos, horaCurta } from './tempo.js'
+
+export const nativo = Capacitor.isNativePlatform()
+
+const CANAL = 'lembretes'
+const DIAS = 3 // hoje e os próximos dias: reagendado toda vez que o app abre ou algo muda
+const LIMITE = 60 // o Android aguenta mais, mas não precisa
+
+// Mesmo texto do web app: discreto por padrão, sem o nome do remédio na tela bloqueada.
+export function textoDoLembrete(hora, itens, prefs, faltaPouco = false) {
+  const temRemedio = itens.some((o) => o.tipo === 'rem')
+  const titulo = `${temRemedio ? '💊' : '🔔'} Lembrete ${horaCurta(hora)}${faltaPouco ? ' · falta pouco' : ''}`
+  const nomes = itens.filter((o) => o.tipo === 'rot' || prefs.nomeNaNotificacao).map((o) => o.titulo)
+  const corpo = nomes.length === itens.length ? nomes.join(', ') : (itens.length > 1 ? `${itens.length} itens` : 'Toque para abrir')
+  return { titulo, corpo }
+}
+
+const quando = (data, min) => { const d = deISO(data); d.setHours(0, min, 0, 0); return d }
+
+// Número estável por lembrete (o Android pede um id inteiro).
+export function idDe(texto) {
+  let h = 0
+  for (const c of texto) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0
+  return Math.abs(h) % 2000000000 + 1
+}
+
+// Lista do que deve tocar: na hora marcada (ou na hora do adiamento) e o reforço "falta pouco".
+// Função pura, testada em testes/nativo.test.js.
+export function planejar(est, diaHoje, minAgora, agoraMs = Date.now()) {
+  const lista = []
+  for (let n = 0; n < DIAS; n++) {
+    const data = somaDias(diaHoje, n)
+    const porHora = new Map()
+    for (const o of diaComSituacao(est, data, diaHoje, minAgora)) {
+      if (!o.hora || !['futuro', 'aberto', 'atencao'].includes(o.sit)) continue
+      if (o.tipo === 'rot' && o.nivel === 'marcar') continue
+      porHora.set(o.hora, [...(porHora.get(o.hora) || []), o])
+    }
+    for (const [hora, itens] of porHora) {
+      const adiado = est.adiados?.[`${data}:${hora}`]
+      const naHora = adiado && adiado > agoraMs ? new Date(adiado) : quando(data, minutos(hora))
+      if (naHora.getTime() > agoraMs) {
+        lista.push({ chave: `${data}:${hora}`, em: naHora, ...textoDoLembrete(hora, itens, est.prefs), data, hora })
+      }
+      // Reforço: remédio e "lembrar e cobrar", 15 min antes de a janela fechar.
+      const fortes = itens.filter((o) => o.tipo === 'rem' || o.nivel === 'cobrar')
+      const fins = fortes.map(fimDaJanela).filter((f) => f !== null && f - PERTO_DO_FIM > minutos(hora))
+      if (fins.length) {
+        const em = quando(data, Math.min(...fins) - PERTO_DO_FIM)
+        if (em.getTime() > agoraMs && em > naHora) {
+          lista.push({ chave: `${data}:${hora}#fim`, em, ...textoDoLembrete(hora, fortes, est.prefs, true), data, hora })
+        }
+      }
+    }
+  }
+  return lista.sort((a, b) => a.em - b.em).slice(0, LIMITE)
+}
+
+let preparado = false
+async function preparar() {
+  if (preparado) return true
+  let p = await LocalNotifications.checkPermissions()
+  if (p.display !== 'granted') p = await LocalNotifications.requestPermissions()
+  if (p.display !== 'granted') return false
+  await LocalNotifications.createChannel({
+    id: CANAL, name: 'Lembretes', description: 'Remédios e rotinas na hora certa',
+    importance: 5, visibility: 0, vibration: true, lights: true, lightColor: '#4F7A5A',
+  })
+  preparado = true
+  return true
+}
+
+let fila = Promise.resolve()
+export function reagendar() {
+  if (!nativo || !estado.iniciado) return fila
+  fila = fila.then(async () => {
+    if (!(await preparar())) return
+    const pendentes = await LocalNotifications.getPending()
+    if (pendentes.notifications.length) {
+      await LocalNotifications.cancel({ notifications: pendentes.notifications.map((n) => ({ id: n.id })) })
+    }
+    const plano = planejar(estado, hoje.value, agoraMin.value)
+    if (!plano.length) return
+    await LocalNotifications.schedule({
+      notifications: plano.map((l) => ({
+        id: idDe(l.chave), title: l.titulo, body: l.corpo, channelId: CANAL,
+        schedule: { at: l.em, allowWhileIdle: true },
+        smallIcon: 'ic_stat_airmed', iconColor: '#4F7A5A', autoCancel: true,
+        extra: { data: l.data, hora: l.hora },
+      })),
+    })
+  }).catch(() => { /* sem agendar: os avisos dentro do app continuam valendo */ })
+  return fila
+}
+
+export function iniciarNativo() {
+  if (!nativo) return
+  let espera
+  const depois = () => { clearTimeout(espera); espera = setTimeout(reagendar, 800) }
+  watch(() => [estado.remedios, estado.rotinas, estado.registros, estado.adiados, estado.prefs.nomeNaNotificacao, estado.iniciado], depois, { deep: true })
+  App.addListener('appStateChange', ({ isActive }) => { relogio.agora = new Date(); if (isActive) reagendar() })
+  // Tocar na notificação abre o app; o relógio do app mostra o alarme na tela.
+  LocalNotifications.addListener('localNotificationActionPerformed', () => { relogio.agora = new Date() })
+  reagendar()
+}
+
+// Na capa Android o WebView não baixa arquivos nem tem navigator.share:
+// o arquivo é gravado no cache do app e vai para o compartilhamento do Android
+// (Google Drive, Arquivos, e-mail…). A pessoa escolhe para onde vai.
+export async function compartilharArquivo(nome, texto, titulo = 'Airmed') {
+  const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem')
+  const { Share } = await import('@capacitor/share')
+  const { uri } = await Filesystem.writeFile({ path: nome, data: texto, directory: Directory.Cache, encoding: Encoding.UTF8 })
+  try { await Share.share({ title: titulo, files: [uri], dialogTitle: 'Guardar em…' }) }
+  finally { Filesystem.deleteFile({ path: nome, directory: Directory.Cache }).catch(() => {}) }
+}
+
+// Permissão de notificação no Android, no mesmo formato do navegador.
+export async function permissaoNativa(pedir = false) {
+  let p = await LocalNotifications.checkPermissions()
+  if (pedir && p.display !== 'granted') p = await LocalNotifications.requestPermissions()
+  return p.display === 'granted' ? 'granted' : p.display === 'denied' ? 'denied' : 'default'
+}
+
+// Teste "Notificações ligadas": sai em 2 segundos pelo próprio Android.
+export async function notificarAgora(titulo, corpo = '') {
+  if (!(await preparar())) return
+  await LocalNotifications.schedule({ notifications: [{ id: 1, title: titulo, body: corpo, channelId: CANAL, schedule: { at: new Date(Date.now() + 2000), allowWhileIdle: true }, smallIcon: 'ic_stat_airmed', iconColor: '#4F7A5A' }] })
+}

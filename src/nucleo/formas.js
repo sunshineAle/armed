@@ -35,3 +35,12 @@ export const JANELAS = [
   { v: 'dia', nome: 'No mesmo dia' },
 ]
 export const CATEGORIAS_PADRAO = ['Saúde', 'Casa', 'Organização', 'Estudos', 'Trabalho', 'Pessoal', 'Lazer']
+
+// Concentração (anotação 11): o mesmo nome com outra concentração é outro remédio.
+// Xarope e gotas em ml; o resto em mg (a pessoa pode trocar).
+export const UNIDADES = ['mg', 'ml']
+export const unidadePadrao = (formaId) => (['xarope', 'gotas'].includes(formaId) ? 'ml' : 'mg')
+export const concTexto = (c) => (c && Number(c.valor) > 0 ? `${numero(Number(c.valor))} ${c.unidade || 'mg'}` : '')
+export const nomeCompleto = (r) => [r?.nome, concTexto(r?.conc)].filter(Boolean).join(' ')
+// Comparação de nomes sem acento, maiúscula e espaços sobrando.
+export const normalizarNome = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()

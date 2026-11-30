@@ -8,6 +8,19 @@ Web app de teste do Airmed: remédios e rotinas com lembrete, num lugar só. Um 
 - **Dados:** só no navegador do aparelho (`localStorage`, chave `airmed-teste:v1`). Nada vai para servidor.
 - **Não há dados fictícios no app.** Nos testes, os nomes de remédio são inventados. Nunca colocar nome, dose ou horário real aqui.
 
+## Visual (versão de teste 0.9)
+
+- **Bento Vivo** com as cores do Airmed: blocos de tamanhos diferentes, um bloco em degradê por tela, barra flutuante com o + no centro e janelas que sobem de baixo.
+- **4 temas** (Ervas, Manto, Poço de Sláine e Flores), cada um claro e escuro, mais "Igual ao aparelho". As cores ficam em `src/estilo.css` (contraste conferido) e os nomes em `src/nucleo/temas.js`.
+- **Roseta de 7** (`src/componentes/Roseta.vue`): ícone e gráfico da semana. Folha cheia = 80% ou mais feito, meia = algo feito, vazia = nada; tracejado só hoje. Contam remédios e rotinas de "lembrar e cobrar".
+
+## Capa Android (APK de teste)
+
+- **O que é:** o mesmo web app dentro de um app Android (Capacitor, pasta `android/`). Os lembretes ficam agendados no próprio Android (`src/nucleo/nativo.js`), então tocam com o app fechado e o celular bloqueado.
+- **Como sai o APK:** a cada envio para a `main`, o GitHub testa, monta e publica o APK em **Releases** (`.github/workflows/apk.yml`). Instala direto no celular, sem Play Store.
+- **Assinatura:** sempre a mesma chave, guardada só nos segredos do repositório (`AIRMED_CHAVE_B64`, `AIRMED_CHAVE_SENHA`). Nunca colocar a chave no repositório. Com a mesma chave, cada APK novo instala por cima do anterior sem perder os dados.
+- **Diferenças da capa:** backup em arquivo vai pelo compartilhamento do Android; o Google Drive fica só no navegador (o Google não deixa entrar por dentro de app embutido).
+
 ## Rodar
 
 ```sh
@@ -15,6 +28,7 @@ npm ci
 npm test          # motor de lembrete
 npm run dev       # desenvolvimento
 npm run build     # compila para dist/
+npx cap sync android   # leva o build para a capa Android
 ```
 
 ## Como está organizado
@@ -23,6 +37,7 @@ npm run build     # compila para dist/
 |---|---|
 | `src/nucleo/motor.js` | Motor de lembrete compartilhado (repetição, situação, semana, estoque, SOS) |
 | `src/nucleo/dados.js` | Guarda os dados no aparelho; marcar, desfazer, adiar |
+| `src/nucleo/nativo.js` | Capa Android: agenda os lembretes no Android, permissão de notificação e arquivos pelo compartilhamento |
 | `src/nucleo/avisos.js` | Relógio, notificação discreta e abertura do alarme (vale enquanto a janela estiver aberta; reforço perto do fim) |
 | `src/nucleo/som.js` | Som e vibração do alarme, feitos pelo navegador |
 | `src/nucleo/acesso.js` | Acesso no aparelho, na lógica do Dagda Capital: apelido, senha ou PIN (só o hash fica guardado), chave mestra e chave de recuperação de 24 caracteres, espera depois de erros, bloqueio automático |

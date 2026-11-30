@@ -13,7 +13,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', tecla))
 <template>
   <div class="veu" @click.self="sai()">
     <div ref="caixa" class="janela" role="dialog" aria-modal="true" :aria-label="titulo" tabindex="-1">
-      <div class="janela-topo">
+      <slot v-if="$slots.topo" name="topo" />
+      <div v-else class="janela-topo">
         <button type="button" @click="sai()">{{ sair }}</button>
         <h2>{{ titulo }}</h2>
         <span></span>
