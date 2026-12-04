@@ -86,16 +86,33 @@ function atalho(a) {
   acaoAoEntrar = a.id
   acessar()
 }
+// Acessar e os atalhos com cadeado abrem a folha "Confirme que é você" (anotação 18), sem a tela antiga de senha.
+const confirma = ref(null) // { etapa: 'digital' | 'pin' }
+const PARA = { tomei: 'Para marcar a dose da vez. O nome do remédio só aparece depois.', sos: 'Para ver e marcar seus SOS.', backup: 'Para fazer o backup agora.' }
+const paraQue = computed(() => PARA[acaoAtual.value] || 'Para entrar no Airmed.')
+const acaoAtual = ref(null)
 function acessar() {
-  erro.value = ''
-  if (bioDisponivel.value) { modo.value = 'entrar'; entrarComBiometria(true) } else modo.value = 'entrar'
+  erro.value = ''; senha.value = ''
+  acaoAtual.value = acaoAoEntrar
+  confirma.value = { etapa: bioDisponivel.value ? 'digital' : 'pin' }
+  if (bioDisponivel.value) entrarComBiometria(true)
 }
+function usarPin() { erro.value = ''; senha.value = ''; confirma.value = { etapa: 'pin' } }
+function usarDigital() { erro.value = ''; confirma.value = { etapa: 'digital' }; entrarComBiometria() }
+function cancelarConfirma() { confirma.value = null; acaoAoEntrar = null; acaoAtual.value = null; senha.value = ''; erro.value = '' }
 function depoisDeEntrar() {
   const a = acaoAoEntrar; acaoAoEntrar = null
   if (a === 'tomei') { const h = horaEmAberto(); if (h) ui.alarme = { data: hoje.value, hora: h }; else avisar('Nada esperando resposta agora.') }
   else if (a === 'sos') abrir('mais')
   else if (a === 'backup') abrir('backupRapido')
 }
+// Claro ou escuro na entrada, na hora (anotação 18). "Igual ao aparelho" segue o celular.
+const sistemaEscuro = ref(window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false)
+const mqEscuro = window.matchMedia?.('(prefers-color-scheme: dark)')
+const aoMudarSistema = (e) => { sistemaEscuro.value = e.matches }
+onMounted(() => mqEscuro?.addEventListener?.('change', aoMudarSistema))
+onBeforeUnmount(() => mqEscuro?.removeEventListener?.('change', aoMudarSistema))
+const modoEscuro = computed(() => estado.prefs.modo === 'escuro' || (estado.prefs.modo === 'sistema' && sistemaEscuro.value))
 function trocarAparencia() {
   const ordem = ['claro', 'escuro', 'sistema']
   estado.prefs.modo = ordem[(ordem.indexOf(estado.prefs.modo) + 1) % ordem.length]
@@ -103,14 +120,20 @@ function trocarAparencia() {
 const NOME_MODO = { claro: 'claro', escuro: 'escuro', sistema: 'igual ao aparelho' }
 async function entrarComBiometria(automatico = false) {
   erro.value = ''; carregando.value = true
-  try { await desbloquearComBiometria(); liberar() } catch (e) { if (!automatico) erro.value = e.message } finally { carregando.value = false }
+  try { await desbloquearComBiometria(); confirma.value = null; liberar() }
+  catch (e) {
+    // Na folha, quem cancela a digital (ou toca em "Usar senha ou PIN") vai para o PIN.
+    if (confirma.value) { confirma.value = { etapa: 'pin' }; if (!automatico && !/cancel/i.test(e.message || '')) erro.value = e.message }
+    else if (!automatico) erro.value = e.message
+  } finally { carregando.value = false }
 }
 // Teclado de PIN na tela (também aceita o teclado físico).
 const DIGITOS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
 function tecla(d) { if (senha.value.length < 12) senha.value += d; erro.value = '' }
 function apagarTecla() { senha.value = senha.value.slice(0, -1) }
 function teclaFisica(e) {
-  if (modo.value !== 'entrar' || !ehPin.value || folha.value || copia.value) return
+  const pinAberto = modo.value === 'entrar' || (modo.value === 'boas' && confirma.value?.etapa === 'pin')
+  if (!pinAberto || !ehPin.value || folha.value || copia.value) return
   if (/^\d$/.test(e.key)) { tecla(e.key); e.preventDefault() }
   else if (e.key === 'Backspace') { apagarTecla(); e.preventDefault() }
   else if (e.key === 'Enter' && senha.value.length >= 4) { enviar(); e.preventDefault() }
@@ -163,7 +186,7 @@ const conferirNova = () => {
 async function enviar() {
   erro.value = ''; carregando.value = true
   try {
-    if (modo.value === 'entrar') {
+    if (modo.value === 'entrar' || modo.value === 'boas') {
       if (!(await verificarSenha(senha.value))) { erro.value = ehPin.value ? 'PIN incorreto.' : 'Senha incorreta.'; senha.value = ''; iniciarEspera(); return }
       // Cadastro sem código de recuperação: gera agora e mostra antes de entrar.
       if (acesso.recPendente) { codigoNovo.value = await gerarNovoCodigo(); modo.value = 'chave'; return }
@@ -359,10 +382,10 @@ function irCodigo() { erro.value = ''; codigoDigitado.value = ''; modo.value = '
 </script>
 
 <template>
-  <main v-if="modo === 'boas'" class="tela-entrada">
+  <main v-if="modo === 'boas'" class="tela-entrada" :class="modoEscuro ? 'escura' : 'clara'">
     <section class="painel">
       <div class="painel-topo">
-        <span class="painel-marca"><Roseta :tam="24" sobre />Airmed</span>
+        <span class="painel-marca"><Roseta :tam="24" :sobre="modoEscuro" />Airmed</span>
         <span class="utilidades">
           <button type="button" class="util" :aria-label="`Aparência: ${NOME_MODO[estado.prefs.modo]}. Trocar`" @click="trocarAparencia"><Icone nome="contraste" :tam="20" :traco="1.8" /></button>
           <button type="button" class="util" aria-label="Ajuda" @click="ajuda = { titulo: 'Entrada', texto: ['Tomei, SOS e Backup pedem a sua digital, PIN ou senha só no toque. Depois vão direto para o que você escolheu.', 'Adiar não mostra nada: só deixa o lembrete da vez para daqui a 10 minutos.', 'Nada do que você cadastrou aparece nesta tela.'] }"><Icone nome="ajuda" :tam="20" :traco="1.8" /></button>
@@ -397,6 +420,44 @@ function irCodigo() { erro.value = ''; codigoDigitado.value = ''; modo.value = '
       <button type="button" class="acessar" @click="acessar"><Icone nome="inicio" :tam="22" :traco="1.8" /><span>Acessar</span><Icone nome="direita" :tam="20" :traco="2" /></button>
       <p v-if="recado" class="recado pc" role="status">{{ recado }}</p>
       <p class="pc-nota">O cadeado pede a digital, o PIN ou a senha só no toque.</p>
+    </div>
+    <div v-if="confirma" class="confirma-veu" @click.self="cancelarConfirma">
+      <form class="confirma" role="dialog" aria-modal="true" aria-labelledby="confirma-titulo" @submit.prevent="enviar">
+        <span class="confirma-alca" aria-hidden="true"></span>
+        <h2 id="confirma-titulo">Confirme que é você</h2>
+        <p class="confirma-sub">{{ paraQue }}</p>
+        <template v-if="confirma.etapa === 'digital'">
+          <button type="button" class="confirma-digital" aria-label="Usar a digital" :disabled="carregando" @click="entrarComBiometria()"><Icone nome="digital" :tam="46" :traco="1.8" /></button>
+          <p class="confirma-dica">{{ carregando ? 'Esperando o leitor…' : 'Toque no leitor de digital' }}</p>
+          <p v-if="erro" class="erro" role="alert">{{ erro }}</p>
+          <div class="confirma-botoes">
+            <button type="button" class="botao suave grande cresce" @click="usarPin">{{ ehPin ? 'Usar PIN' : 'Usar senha' }}</button>
+            <button type="button" class="botao suave grande cresce" @click="cancelarConfirma">Cancelar</button>
+          </div>
+        </template>
+        <template v-else>
+          <template v-if="ehPin">
+            <div class="pontos claros" :class="{ falhou: !!erro }" aria-live="polite" :aria-label="`${senha.length} dígitos digitados`">
+              <span v-for="n in Math.max(4, senha.length)" :key="n" :class="{ cheio: n <= senha.length }"></span>
+            </div>
+            <div class="teclado confirma-teclado" role="group" aria-label="Teclado do PIN">
+              <button v-for="d in DIGITOS" :key="d" type="button" class="tecla num" :disabled="carregando || espera > 0" @click="tecla(d)">{{ d }}</button>
+              <button v-if="bioDisponivel" type="button" class="tecla" aria-label="Usar a digital" :disabled="carregando" @click="usarDigital"><Icone nome="digital" :tam="24" :traco="1.8" /></button>
+              <span v-else></span>
+              <button type="button" class="tecla num" :disabled="carregando || espera > 0" @click="tecla('0')">0</button>
+              <button type="button" class="tecla" aria-label="Apagar" :disabled="!senha" @click="apagarTecla"><Icone nome="apagar" :tam="22" :traco="1.8" /></button>
+            </div>
+          </template>
+          <label v-else class="entrada confirma-senha"><span class="so-leitor">Senha</span><input v-model="senha" type="password" autocomplete="current-password" placeholder="Sua senha" autofocus></label>
+          <p v-if="espera > 0" class="erro">Muitas tentativas. Aguarde {{ espera }}s.</p>
+          <p v-else-if="erro" class="erro" role="alert">{{ erro }}</p>
+          <div class="confirma-botoes">
+            <button type="button" class="botao suave grande cresce" @click="cancelarConfirma">Cancelar</button>
+            <button type="submit" class="botao cheio grande cresce" :disabled="carregando || espera > 0 || senha.length < 4">{{ carregando ? 'Aguarde…' : 'Entrar' }}</button>
+          </div>
+          <button type="button" class="link" @click="confirma = null; irCodigo()">Esqueci {{ ehPin ? 'o PIN' : 'a senha' }}</button>
+        </template>
+      </form>
     </div>
   </main>
   <main v-else class="acesso">
@@ -596,9 +657,33 @@ function irCodigo() { erro.value = ''; codigoDigitado.value = ''; modo.value = '
 </template>
 
 <style scoped>
+/* Entrada clara (anotação 18): degradê claro do tema, texto escuro, atalhos em cartões. A faixa Acessar fica na cor da marca. */
+.tela-entrada { --faixa: color-mix(in srgb, var(--hero-a) 55%, var(--hero-b)); }
+.tela-entrada.clara .painel { color: var(--texto); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.10);
+  background: linear-gradient(180deg, var(--fundo) 0%, color-mix(in srgb, var(--hero-b) 14%, var(--fundo)) 34%, color-mix(in srgb, var(--hero-b) 20%, var(--fundo)) 52%, color-mix(in srgb, var(--hero-b) 14%, var(--fundo)) 70%, var(--fundo) 100%); }
+.tela-entrada.clara .util { color: var(--texto); background: color-mix(in srgb, var(--texto) 7%, transparent); border-radius: 999px; }
+.tela-entrada.clara .atalho { color: var(--texto); }
+.tela-entrada.clara .painel .atalho-icone { background: var(--cartao); box-shadow: var(--sombra-leve); color: var(--texto); }
+.tela-entrada.clara .recado { background: var(--cartao); color: var(--texto); }
+/* Folha "Confirme que é você" */
+.confirma-veu { position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, 0.45); display: flex; align-items: flex-end; justify-content: center; }
+.confirma { width: 100%; max-width: 520px; background: var(--cartao); color: var(--texto); border-radius: 30px 30px 0 0; padding: 14px 22px calc(24px + var(--base-segura)); display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.2); }
+.confirma-alca { width: 44px; height: 5px; border-radius: 999px; background: var(--borda); }
+.confirma h2 { font-size: 22px; font-weight: 800; }
+.confirma-sub { font-size: 14px; color: var(--apoio); }
+.confirma-digital { width: 92px; height: 92px; border-radius: 50%; background: var(--chip); color: var(--sobre-chip); display: flex; align-items: center; justify-content: center; margin-top: 4px; }
+.confirma-dica { font-size: 14px; font-weight: 800; color: var(--primaria); }
+.confirma-botoes { display: flex; gap: 10px; width: 100%; }
+.confirma .pontos span { border-color: var(--apoio); }
+.confirma .pontos span.cheio { background: var(--primaria); border-color: var(--primaria); }
+.confirma .pontos.falhou span { border-color: var(--atrasado); }
+.confirma-teclado .tecla { height: 54px; }
+.confirma-senha { width: 100%; }
+@media (min-width: 900px) { .confirma-veu { align-items: center; } .confirma { border-radius: 30px; padding-bottom: 24px; } }
+
 /* Tela de entrada (padrão Alt Design, seção 5) */
 /* Celular e tablet em pé (print 1 da prancha): a faixa "Acessar" é o fundo da tela, por baixo do painel. */
-.tela-entrada { width: 100%; min-height: 100dvh; display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; background: var(--hero-b); }
+.tela-entrada { width: 100%; min-height: 100dvh; display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; background: var(--faixa); }
 .painel { position: relative; z-index: 1; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22); flex: 1; display: flex; flex-direction: column; gap: 14px; padding: calc(18px + var(--topo-seguro)) 22px 22px; border-radius: 0 0 32px 32px; color: #FFFFFF;
   background: linear-gradient(180deg, color-mix(in srgb, var(--hero-a) 70%, #000) 0%, var(--hero-b) 45%, color-mix(in srgb, var(--hero-a) 55%, #000) 100%); }
 .painel-topo { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }

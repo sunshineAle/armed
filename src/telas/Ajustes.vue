@@ -247,11 +247,6 @@ const AVISOS_VAL = [{ nome: '60 e 15 dias', dias: [60, 15] }, { nome: '30 e 7 di
 .linha-texto small { font-size: 12px; color: var(--apoio); }
 .seta { color: var(--apoio); flex-shrink: 0; }
 .escolha { border: 0; background: transparent; font-weight: 800; color: var(--primaria); text-align: right; max-width: 45%; min-height: 44px; }
-.interruptor { appearance: none; -webkit-appearance: none; width: 50px; height: 30px; border-radius: 15px; background: var(--borda); position: relative; flex-shrink: 0; cursor: pointer; transition: background 0.15s; margin: 0; }
-.interruptor::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 12px; background: var(--cartao); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); transition: transform 0.15s; }
-.interruptor:checked { background: var(--primaria); }
-.interruptor:checked::after { transform: translateX(20px); }
-@media (prefers-reduced-motion: reduce) { .interruptor, .interruptor::after { transition: none; } }
 .botao.pequeno { min-height: 40px; padding: 0 14px; font-size: 14px; flex-shrink: 0; }
 .botao.nao { background: var(--cartao-2); color: var(--apoio); }
 .temas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }

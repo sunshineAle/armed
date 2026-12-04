@@ -59,7 +59,7 @@ const contados = computed(() => comEstoque.value.filter((r) => r.estoque.tipo ==
   const unid = r.tipo === 'tratamento'
     ? (est.texto.includes('até o fim') ? 'dá até o fim' : (est.dias !== null && est.dias !== undefined ? `~${est.dias} ${est.dias === 1 ? 'dia' : 'dias'}` : forma(r.forma).varios))
     : forma(r.forma).varios
-  return { r, nome: nomeCompleto(r), sub: sub(r), qtd: numero(r.estoque.qtd), unid, repor: est.repor, dias: est.dias, varios: forma(r.forma).varios, val: val(r) }
+  return { r, nome: nomeCompleto(r), sub: sub(r), qtd: numero(r.estoque.qtd), unid, repor: est.repor, acabando: est.acabando, dias: est.dias, varios: forma(r.forma).varios, val: val(r) }
 }))
 const niveis = computed(() => comEstoque.value.filter((r) => r.estoque.tipo === 'nivel').map((r) => ({ r, nome: nomeCompleto(r), sub: sub(r), val: val(r) })))
 const pares = computed(() => repetidos(estado.remedios))
@@ -204,6 +204,7 @@ const resumo = computed(() => {
             <span class="rem-nome">{{ e.nome }}</span>
             <span class="rem-sub">{{ e.sub }}</span>
             <span v-if="e.repor" class="chip atencao est-aviso"><Icone nome="atencao" :tam="13" :traco="1.8" />Hora de repor</span>
+            <span v-else-if="e.acabando" class="chip atencao est-aviso"><Icone nome="atencao" :tam="13" :traco="1.8" />Acabando</span>
             <span v-if="e.val?.aviso" class="chip est-aviso" :class="e.val.vencido ? 'atrasado' : 'atencao'"><Icone nome="agenda" :tam="13" :traco="1.8" /><span class="num">{{ e.val.texto }}</span></span>
           </span>
           </button>

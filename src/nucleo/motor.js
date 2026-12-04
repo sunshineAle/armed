@@ -223,22 +223,26 @@ export function faltaUsar(estado, r, hoje) {
 }
 
 // { texto, repor } para o cartão e para a aba Estoque.
+// "Me avise quando estiver acabando" (anotação 18): ligado por padrão só no SOS. Tratamento curto não precisa de reposição.
+export const avisaAcabando = (r) => r.avisarAcabando ?? (r.tipo === 'sos')
+export const AVISO_QTD = 3
 export function estoqueInfo(estado, r, hoje) {
   const e = r.estoque
   if (!e) return { texto: '', repor: '' }
+  const avisa = avisaAcabando(r)
   if (e.tipo === 'nivel') {
     const nome = { cheio: 'cheio', metade: 'pela metade', acabando: 'acabando' }[e.nivel]
-    return { texto: `Estoque: ${nome}`, repor: '', acabando: e.nivel === 'acabando' }
+    return { texto: `Estoque: ${nome}`, repor: '', acabando: avisa && e.nivel === 'acabando' }
   }
   const qtd = numero(e.qtd)
-  if (r.tipo !== 'tratamento' || !r.horarios?.length) return { texto: `Estoque: ${qtd}`, repor: '', dias: null }
+  if (r.tipo !== 'tratamento' || !r.horarios?.length) return { texto: `Estoque: ${qtd}`, repor: '', dias: null, acabando: avisa && e.qtd <= (r.avisoQtd ?? AVISO_QTD) }
   const consumo = consumoDiario(r)
   const dias = consumo > 0 ? Math.floor(e.qtd / consumo) : null
   const falta = faltaUsar(estado, r, hoje)
   if (falta !== null && e.qtd >= falta) return { texto: `Estoque: ${qtd}, dá até o fim`, repor: '', dias }
   const texto = dias === null ? `Estoque: ${qtd}` : `Estoque: ${qtd}, dá para uns ${dias} dias`
   const aviso = r.avisoReposicao ?? 7
-  const repor = dias !== null && dias <= aviso
+  const repor = avisa && dias !== null && dias <= aviso
     ? (dias <= 0 ? 'acabou · hora de repor' : (dias === 1 ? 'acaba amanhã · hora de repor' : `acaba em uns ${dias} dias · hora de repor`))
     : ''
   return { texto, repor, dias }

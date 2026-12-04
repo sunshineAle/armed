@@ -176,14 +176,22 @@ describe('textos do cartão', () => {
   it('estoque por extenso e aviso de reposição', () => {
     const r = rem({ estoque: { tipo: 'contado', qtd: 30 } })
     expect(estoqueInfo(base(), r, '2026-11-16').texto).toBe('Estoque: 30, dá para uns 20 dias')
-    const pouco = rem({ estoque: { tipo: 'contado', qtd: 3 } })
+    const pouco = rem({ estoque: { tipo: 'contado', qtd: 3 }, avisarAcabando: true })
     expect(estoqueInfo(base(), pouco, '2026-11-16').repor).toBe('acaba em uns 2 dias · hora de repor')
-    const curto = rem({ duracao: { tipo: 'dias', n: 10 }, estoque: { tipo: 'contado', qtd: 6 }, horarios: [{ h: '12:00' }] })
+    // anotação 18: no tratamento o aviso vem desligado
+    expect(estoqueInfo(base(), rem({ estoque: { tipo: 'contado', qtd: 3 } }), '2026-11-16').repor).toBe('')
+    const curto = rem({ duracao: { tipo: 'dias', n: 10 }, estoque: { tipo: 'contado', qtd: 6 }, horarios: [{ h: '12:00' }], avisarAcabando: true })
     expect(estoqueInfo(base(), curto, '2026-11-15').texto).toBe('Estoque: 6, dá até o fim')
     // dia 4 de 10, dose de hoje já tomada: faltam 6 dias e há 6 no estoque
     const hojeFeito = base({ registros: [{ chave: 'rem:r1:2026-11-12:12:00', tipo: 'rem', refId: 'r1', estado: 'feito' }] })
     expect(estoqueInfo(hojeFeito, curto, '2026-11-12').texto).toBe('Estoque: 6, dá até o fim')
     expect(estoqueInfo(base(), curto, '2026-11-12').repor).toBe('acaba em uns 6 dias · hora de repor')
+  })
+  it('SOS avisa quando sobram 3 ou menos, ligado por padrão', () => {
+    const sos = { id: 's1', tipo: 'sos', nome: 'x', forma: 'comprimido', horarios: [], estoque: { tipo: 'contado', qtd: 3 } }
+    expect(estoqueInfo(base(), sos, '2026-11-16').acabando).toBe(true)
+    expect(estoqueInfo(base(), { ...sos, estoque: { tipo: 'contado', qtd: 4 } }, '2026-11-16').acabando).toBe(false)
+    expect(estoqueInfo(base(), { ...sos, avisarAcabando: false }, '2026-11-16').acabando).toBe(false)
   })
   it('SOS só mostra o que foi anotado', () => {
     const r = { id: 's1', sos: { intervalo: 6 } }

@@ -33,6 +33,7 @@ const f = reactive({
   temEstoque: original ? !!original.estoque : true,
   qtd: original?.estoque?.tipo === 'contado' ? original.estoque.qtd : null,
   nivel: original?.estoque?.tipo === 'nivel' ? original.estoque.nivel : 'cheio',
+  avisar: original?.avisarAcabando ?? (tipo === 'sos'),
   lotes: (original?.estoque?.lotes || []).map((l) => ({ v: l.v, q: l.q ?? '', nova: false })),
   janela: original?.janela ?? null,
   obs: original?.obs || '',
@@ -108,6 +109,7 @@ const rascunho = computed(() => ({
   janela: f.janela ?? 60,
   obs: f.obs.trim(),
   estoque: montarEstoque(),
+  avisarAcabando: f.temEstoque ? f.avisar : false,
   sos: tipo === 'sos' ? { intervalo: Number(f.intervalo) || null, maximo: Number(f.maximo) || null } : undefined,
 }))
 // Validade por caixa (anotação 17). "Registrar compra" soma a caixa nova ao total ao salvar.
@@ -277,6 +279,10 @@ function apagar() {
         <button type="button" role="radio" class="opcao" :aria-checked="!f.temEstoque" @click="f.temEstoque = false">Não sei agora</button>
       </div>
       <span v-if="contado && estoqueNota && !estoqueFalta" class="nota num">{{ estoqueNota }}</span>
+      <label v-if="f.temEstoque" class="aviso-acabando">
+        <span class="linha-texto"><b>Me avise quando estiver acabando</b><small>{{ !contado ? 'Quando o frasco estiver acabando.' : ehTratamento ? `Uns ${original?.avisoReposicao ?? 7} dias antes de acabar.` : `Quando sobrarem ${original?.avisoQtd ?? 3} ou menos.` }}</small></span>
+        <input v-model="f.avisar" type="checkbox" class="interruptor">
+      </label>
       <template v-if="f.temEstoque">
         <span class="titulo-campo validade-titulo">Validade <small>(opcional)</small></span>
         <div v-for="(l, i) in f.lotes" :key="i" class="lote">
@@ -382,6 +388,9 @@ function apagar() {
 .hora-nova { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 14px; border: 1.5px dashed var(--apoio); font-size: 14px; font-weight: 700; }
 .hora-nova input { border: 0; outline: 0; background: transparent; font-weight: 700; }
 .validade-titulo { margin-top: 10px; }
+.aviso-acabando { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 0; cursor: pointer; }
+.aviso-acabando .linha-texto { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.aviso-acabando small { font-size: 13px; color: var(--apoio); }
 .validade-titulo small { font-weight: 600; color: var(--apoio); }
 .lote { display: flex; flex-direction: column; gap: 4px; }
 .lote-rotulo { font-size: 12px; font-weight: 800; color: var(--primaria); }
