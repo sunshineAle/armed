@@ -10,7 +10,7 @@ const vazio = () => ({
   remedios: [], rotinas: [], registros: [],
   adiados: {}, avisados: {},
   categorias: [...CATEGORIAS_PADRAO],
-  prefs: { modo: 'sistema', tema: 'ervas', nomeNaNotificacao: false, vista: 'periodo', som: true },
+  prefs: { modo: 'sistema', tema: 'ervas', nomeNaNotificacao: false, vista: 'periodo', som: true, avisosValidade: [30, 7] },
   backup: { ultimo: null, ultimoDestino: null, intervalo: 'semanal', desde: null },
 })
 
@@ -59,7 +59,16 @@ export function desfazer(chave) {
 
 function mexerEstoque(id, delta) {
   const r = remedioPor(id)
-  if (r?.estoque?.tipo === 'contado') r.estoque.qtd = Math.max(Math.round((r.estoque.qtd + delta) * 100) / 100, 0)
+  if (r?.estoque?.tipo !== 'contado') return
+  r.estoque.qtd = Math.max(Math.round((r.estoque.qtd + delta) * 100) / 100, 0)
+  if (r.estoque.lotes?.length) r.estoque.lotes = mexerLotes(r.estoque.lotes, delta)
+}
+// Usa primeiro a caixa que vence antes. Caixa com quantidade zerada sai da lista; "o resto" (q nulo) fica.
+export function mexerLotes(lotes, delta) {
+  const ord = lotes.map((l) => ({ ...l })).sort((a, b) => (a.v || '9999').localeCompare(b.v || '9999'))
+  const conta = ord.find((l) => typeof l.q === 'number' && (delta > 0 || l.q > 0))
+  if (conta) conta.q = Math.max(Math.round((conta.q + delta) * 100) / 100, 0)
+  return ord.filter((l) => l.q === null || l.q === undefined || l.q > 0)
 }
 
 export function tomarSOS(r, em = new Date()) {

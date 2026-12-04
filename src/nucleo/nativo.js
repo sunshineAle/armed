@@ -5,7 +5,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core'
 import { LocalNotifications } from '@capacitor/local-notifications'
 import { App } from '@capacitor/app'
 import { estado, relogio, hoje, agoraMin } from './dados.js'
-import { diaComSituacao, fimDaJanela, PERTO_DO_FIM } from './motor.js'
+import { diaComSituacao, fimDaJanela, PERTO_DO_FIM, lembretesValidade } from './motor.js'
 import { somaDias, deISO, minutos, horaCurta } from './tempo.js'
 
 export const nativo = Capacitor.isNativePlatform()
@@ -60,6 +60,10 @@ export function planejar(est, diaHoje, minAgora, agoraMs = Date.now()) {
         }
       }
     }
+  }
+  for (const l of lembretesValidade(est, diaHoje, DIAS)) {
+    const em = quando(l.data, 9 * 60)
+    if (em.getTime() > agoraMs) lista.push({ ...l, em, hora: null })
   }
   return lista.sort((a, b) => a.em - b.em).slice(0, LIMITE)
 }
@@ -140,7 +144,7 @@ export function iniciarNativo() {
   try { if (Date.now() - Number(localStorage.getItem('airmed-atualizacao-em') || 0) > 864e5) setTimeout(procurarAtualizacao, 4000) } catch { /* ok */ }
   let espera
   const depois = () => { clearTimeout(espera); espera = setTimeout(reagendar, 800) }
-  watch(() => [estado.remedios, estado.rotinas, estado.registros, estado.adiados, estado.prefs.nomeNaNotificacao, estado.iniciado], depois, { deep: true })
+  watch(() => [estado.remedios, estado.rotinas, estado.registros, estado.adiados, estado.prefs.nomeNaNotificacao, estado.prefs.avisosValidade, estado.iniciado], depois, { deep: true })
   App.addListener('appStateChange', ({ isActive }) => { relogio.agora = new Date(); if (isActive) reagendar() })
   // Tocar na notificação abre o app; o relógio do app mostra o alarme na tela.
   LocalNotifications.addListener('localNotificationActionPerformed', () => { relogio.agora = new Date() })

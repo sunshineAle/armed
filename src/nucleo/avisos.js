@@ -1,7 +1,7 @@
 // Lembretes do web app: com o Airmed aberto, alarme na tela com som e vibração, e notificação.
 // Com o app fechado ou o celular bloqueado o navegador não deixa tocar: isso fica para a capa Android.
 import { estado, relogio, hoje, agoraMin } from './dados.js'
-import { diaComSituacao } from './motor.js'
+import { diaComSituacao, lembretesValidade } from './motor.js'
 import { minutos, horaCurta } from './tempo.js'
 import { ui, avisar } from './ui.js'
 import { acesso } from './acesso.js'
@@ -30,6 +30,14 @@ export function verificar() {
   const dia = hoje.value
   for (const k of Object.keys(estado.avisados)) if (!k.includes(`:${dia}:`)) delete estado.avisados[k]
   const aberto = acesso.desbloqueado && ui.liberado
+  // Validade: no dia marcado, uma vez (a partir das 9h). Na capa Android o sistema já agendou.
+  if (agoraMin.value >= 9 * 60) for (const l of lembretesValidade(estado, dia, 1)) {
+    const k = `${l.chave}:${dia}:`
+    if (estado.avisados[k]) continue
+    estado.avisados[k] = 1
+    if (!nativo && permissao() === 'granted') navigator.serviceWorker?.getRegistration().then((reg) => reg?.showNotification(l.titulo, { body: l.corpo, tag: l.chave, icon: './icone-192.png' })).catch(() => {})
+    if (aberto) avisar(l.corpo.replace(' Toque para abrir.', ''))
+  }
   const pendentes = diaComSituacao(estado, dia, dia, agoraMin.value)
     .filter((o) => o.hora && ['aberto', 'atencao'].includes(o.sit) && !(o.tipo === 'rot' && o.nivel === 'marcar'))
   const porHora = new Map()

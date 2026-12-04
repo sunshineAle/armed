@@ -61,6 +61,7 @@ function testarAlarme() {
   ui.alarme = { data: hoje.value, hora: item.hora }
 }
 function zerar() { apagarAcesso(); esquecerNuvem(); apagarTudo(); confirma.value = ''; ui.janelas = []; ui.liberado = false }
+const AVISOS_VAL = [{ nome: '60 e 15 dias', dias: [60, 15] }, { nome: '30 e 7 dias', dias: [30, 7] }, { nome: '15 e 3 dias', dias: [15, 3] }, { nome: 'Não avisar', dias: [] }]
 </script>
 
 <template>
@@ -149,6 +150,13 @@ function zerar() { apagarAcesso(); esquecerNuvem(); apagarTudo(); confirma.value
       <span class="linha-texto"><b>Nome do remédio na notificação</b><small>Desligado, aparece só "Lembrete" na tela bloqueada</small></span>
       <input v-model="estado.prefs.nomeNaNotificacao" type="checkbox" class="interruptor">
     </label>
+    <div class="linha validade-linha">
+      <span class="quadro-icone pequeno"><Icone nome="agenda" :tam="18" /></span>
+      <span class="linha-texto"><b>Aviso de validade</b><small>Quando avisar antes de um remédio vencer</small></span>
+    </div>
+    <div class="segmento pequeno" role="radiogroup" aria-label="Aviso de validade">
+      <button v-for="o in AVISOS_VAL" :key="o.nome" type="button" role="radio" :aria-checked="String(estado.prefs.avisosValidade ?? [30, 7]) === String(o.dias)" @click="estado.prefs.avisosValidade = [...o.dias]">{{ o.nome }}</button>
+    </div>
     <button type="button" class="botao suave" @click="testarAlarme">Ver como é o alarme</button>
     <p class="nota">{{ nativo ? 'No app Android, o lembrete toca na hora mesmo com o app fechado e o celular bloqueado.' : 'O alarme toca e vibra com o Airmed aberto na tela. Com o app fechado ou o celular bloqueado, o navegador não deixa tocar: sai só a notificação, e só se o app ainda estiver aberto em segundo plano. O alarme de verdade, com o celular bloqueado, vem com o app Android.' }}</p>
   </section>
