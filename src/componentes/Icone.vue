@@ -36,6 +36,7 @@ const D = {
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.5"/>',
   feito: '<path d="m5 12 4.5 4.5L19 7"/>',
   pulado: '<path d="M6 12h12"/>',
+  menos: '<path d="M5 12h14"/>',
   baixo: '<path d="m6 9 6 6 6-6"/>',
   direita: '<path d="m9 6 6 6-6 6"/>',
   circulo: '<circle cx="12" cy="12" r="9"/>',

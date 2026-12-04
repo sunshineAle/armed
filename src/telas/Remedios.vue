@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { estado, relogio, hoje, agoraMin, tomarSOS, desfazer } from '../nucleo/dados.js'
+import { estado, relogio, hoje, agoraMin, tomarSOS, desfazer, repetidos } from '../nucleo/dados.js'
 import { diaComSituacao, terminado, frequenciaTexto, duracaoTexto, estoqueInfo, sosInfo, validadeInfo, TEXTO_DESCARTE } from '../nucleo/motor.js'
 import { horaCurta, horaReal, dataCurta } from '../nucleo/tempo.js'
 import { forma, doseTexto, numero, NIVEIS_ESTOQUE, nomeCompleto } from '../nucleo/formas.js'
@@ -62,6 +62,7 @@ const contados = computed(() => comEstoque.value.filter((r) => r.estoque.tipo ==
   return { r, nome: nomeCompleto(r), sub: sub(r), qtd: numero(r.estoque.qtd), unid, repor: est.repor, dias: est.dias, varios: forma(r.forma).varios, val: val(r) }
 }))
 const niveis = computed(() => comEstoque.value.filter((r) => r.estoque.tipo === 'nivel').map((r) => ({ r, nome: nomeCompleto(r), sub: sub(r), val: val(r) })))
+const pares = computed(() => repetidos(estado.remedios))
 const vencidos = computed(() => estado.remedios.filter((r) => val(r)?.vencido).map(nomeCompleto))
 const destaqueEstoque = computed(() => contados.value.filter((e) => e.repor).sort((a, b) => (a.dias ?? 0) - (b.dias ?? 0))[0] || null)
 
@@ -185,12 +186,19 @@ const resumo = computed(() => {
       </div>
     </section>
 
+    <button v-for="p in pares" :key="p.sai.id" type="button" class="bloco repetido" @click="abrir('juntar', { ficaId: p.fica.id, saiId: p.sai.id })">
+      <span class="quadro-icone"><Icone nome="etiqueta" :tam="20" /></span>
+      <span class="rem-titulo"><span class="rem-nome">Parecem o mesmo remédio</span><span class="rem-sub">{{ nomeCompleto(p.fica) }} aparece duas vezes. Juntar?</span></span>
+      <Icone nome="direita" :tam="18" :traco="2" />
+    </button>
+
     <div v-if="vencidos.length" class="faixa atrasado solta" role="status"><Icone nome="agenda" :tam="16" :traco="1.8" /><span><b>Vencido: {{ vencidos.join(', ') }}.</b> <span class="descarte">{{ TEXTO_DESCARTE }}</span></span></div>
 
     <section v-if="contados.length" class="grupo">
       <span class="rotulo">Contados</span>
       <div class="lista-cartoes">
-        <button v-for="e in contados" :key="e.r.id" type="button" class="bloco est" :aria-label="`${e.nome}: ${e.qtd}, ${e.unid}`" @click="abrir('remedio', { id: e.r.id })">
+        <div v-for="e in contados" :key="e.r.id" class="bloco est">
+          <button type="button" class="est-abre" :aria-label="`${e.nome}: ${e.qtd}, ${e.unid}. Abrir`" @click="abrir('remedio', { id: e.r.id })">
           <span class="quadro-icone"><Icone :nome="e.r.forma" :tam="20" /></span>
           <span class="rem-titulo">
             <span class="rem-nome">{{ e.nome }}</span>
@@ -198,8 +206,9 @@ const resumo = computed(() => {
             <span v-if="e.repor" class="chip atencao est-aviso"><Icone nome="atencao" :tam="13" :traco="1.8" />Hora de repor</span>
             <span v-if="e.val?.aviso" class="chip est-aviso" :class="e.val.vencido ? 'atrasado' : 'atencao'"><Icone nome="agenda" :tam="13" :traco="1.8" /><span class="num">{{ e.val.texto }}</span></span>
           </span>
-          <span class="est-qtd"><b class="num">{{ e.qtd }}</b><small class="num">{{ e.unid }}</small></span>
-        </button>
+          </button>
+          <button type="button" class="est-qtd" :aria-label="`Corrigir quantidade de ${e.nome}`" @click="abrir('corrigir', { id: e.r.id })"><b class="num">{{ e.qtd }}</b><small class="num">{{ e.unid }}</small><small class="corrigir">Corrigir</small></button>
+        </div>
       </div>
     </section>
 
@@ -269,6 +278,10 @@ const resumo = computed(() => {
 .est-qtd { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; text-align: right; }
 .est-qtd b { font-size: 28px; line-height: 30px; font-weight: 800; letter-spacing: -0.02em; }
 .est-qtd small { font-size: 12px; font-weight: 600; color: var(--apoio); }
+.est-abre { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: 44px; text-align: left; }
+.est-qtd { min-height: 44px; min-width: 64px; padding: 4px 0 4px 8px; }
+.est-qtd .corrigir { color: var(--primaria); font-weight: 800; text-decoration: underline; text-underline-offset: 2px; }
+.repetido { flex-direction: row; align-items: center; gap: 12px; text-align: left; padding: 14px 16px; border: 1.5px dashed var(--primaria); margin-bottom: 12px; }
 .niveis { gap: 0; padding: 4px 16px; }
 .nivel { display: flex; flex-direction: column; gap: 10px; padding: 12px 0; }
 .nivel + .nivel { border-top: 1px solid var(--borda); }
