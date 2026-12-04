@@ -9,12 +9,14 @@ import {
   confirmarCodigoGuardado, entrarComCodigo, redefinirSenhaComCodigo, adotarMestra, aplicarRecAdotado, codigoValido,
   apagarAcesso, biometriaMarcada, biometriaSuportada, desbloquearComBiometria, ativarBiometria,
 } from '../nucleo/acesso.js'
-import { estado, restaurar, apagarTudo, temDados } from '../nucleo/dados.js'
+import { estado, restaurar, apagarTudo, temDados, adiar, hoje, agoraMin } from '../nucleo/dados.js'
+import { diaComSituacao } from '../nucleo/motor.js'
+import { dataLonga, horaCurta } from '../nucleo/tempo.js'
 import { abrirBackup, lerEnvelope } from '../nucleo/backup.js'
 import { nuvemDisponivel, prepararNuvem, conectarNuvem, listarNuvem, baixarDaNuvem, esquecerNuvem, temSessaoNuvem } from '../nucleo/nuvem/index.js'
 import { fazerBackupEm } from '../nucleo/backupRapido.js'
 import { instalacao, instalarApp, ehApple, orientacaoInstalacao } from '../nucleo/instalacao.js'
-import { ui, avisar } from '../nucleo/ui.js'
+import { ui, avisar, abrir } from '../nucleo/ui.js'
 import { verificar } from '../nucleo/avisos.js'
 import Icone from '../componentes/Icone.vue'
 import Roseta from '../componentes/Roseta.vue'
@@ -24,7 +26,7 @@ import CodigoRecuperacao from '../componentes/CodigoRecuperacao.vue'
 
 // O Google exige toque direto para abrir a janela: a biblioteca é preparada quando a pessoa encosta no botão.
 const migrando = !acesso.configurada && temDados() // quem usava uma versão sem senha: mantém os dados e cria o acesso
-const modo = ref(acesso.configurada ? 'entrar' : (migrando ? 'criar' : 'escolher'))
+const modo = ref(acesso.configurada ? 'boas' : (migrando ? 'criar' : 'escolher'))
 const apelido = ref(acesso.apelido || '')
 const senha = ref('')
 const confirmacao = ref('')
@@ -48,8 +50,57 @@ const bioDisponivel = ref(false)
 const ehPin = computed(() => acesso.pin)
 onMounted(async () => {
   bioDisponivel.value = biometriaMarcada() && await biometriaSuportada()
-  if (bioDisponivel.value && modo.value === 'entrar') entrarComBiometria(true)
 })
+
+// ---- Tela de entrada (padrao-montagem-de-apps.md, seção 5): o app já reconhece a pessoa ----
+// Nada sensível antes de entrar. Tomei, SOS e Backup pedem a digital (ou PIN) só no toque e depois vão direto para a ação.
+const FRASES = ['Cuidar de você,\num dia de cada vez.', 'Seu dia,\nno tempo certo.', 'Cada dose,\num cuidado.']
+const frase = FRASES[Math.floor(Math.random() * FRASES.length)]
+const saudacao = computed(() => {
+  const h = new Date().getHours()
+  const s = h >= 5 && h < 12 ? 'Bom dia' : h >= 12 && h < 18 ? 'Boa tarde' : 'Boa noite'
+  return acesso.apelido ? `${s}, ${acesso.apelido}` : s
+})
+const ATALHOS = [
+  { id: 'tomei', nome: 'Tomei', icone: 'feito', tranca: true },
+  { id: 'sos', nome: 'SOS', icone: 'capsula', tranca: true },
+  { id: 'adiar', nome: 'Adiar', icone: 'relogio', tranca: false },
+  { id: 'backup', nome: 'Backup', icone: 'nuvem', tranca: true },
+]
+let acaoAoEntrar = null
+const recado = ref('')
+// O que está esperando resposta agora (sem nomes): o primeiro horário em aberto de hoje.
+function horaEmAberto() {
+  const abertos = diaComSituacao(estado, hoje.value, hoje.value, agoraMin.value).filter((o) => o.hora && ['aberto', 'atencao', 'atrasado'].includes(o.sit))
+  return abertos.length ? abertos[0].hora : null
+}
+function atalho(a) {
+  recado.value = ''
+  if (a.id === 'adiar') {
+    const h = horaEmAberto()
+    if (!h) { recado.value = 'Nada para adiar agora.'; return }
+    adiar(hoje.value, h, 10)
+    recado.value = `Lembrete das ${horaCurta(h)} adiado: lembra de novo em 10 min.`
+    return
+  }
+  acaoAoEntrar = a.id
+  acessar()
+}
+function acessar() {
+  erro.value = ''
+  if (bioDisponivel.value) { modo.value = 'entrar'; entrarComBiometria(true) } else modo.value = 'entrar'
+}
+function depoisDeEntrar() {
+  const a = acaoAoEntrar; acaoAoEntrar = null
+  if (a === 'tomei') { const h = horaEmAberto(); if (h) ui.alarme = { data: hoje.value, hora: h }; else avisar('Nada esperando resposta agora.') }
+  else if (a === 'sos') abrir('mais')
+  else if (a === 'backup') abrir('backupRapido')
+}
+function trocarAparencia() {
+  const ordem = ['claro', 'escuro', 'sistema']
+  estado.prefs.modo = ordem[(ordem.indexOf(estado.prefs.modo) + 1) % ordem.length]
+}
+const NOME_MODO = { claro: 'claro', escuro: 'escuro', sistema: 'igual ao aparelho' }
 async function entrarComBiometria(automatico = false) {
   erro.value = ''; carregando.value = true
   try { await desbloquearComBiometria(); liberar() } catch (e) { if (!automatico) erro.value = e.message } finally { carregando.value = false }
@@ -73,6 +124,7 @@ function liberar() {
   ui.liberado = true
   if (avisoAoEntrar) avisar(avisoAoEntrar)
   verificar()
+  depoisDeEntrar()
 }
 let avisoAoEntrar = ''
 
@@ -302,12 +354,52 @@ function limparFluxo() {
   googleSemBackup.value = false; fluxoGoogle.value = false; recomecoGoogle.value = false; veioDaNuvem.value = false
   senha.value = ''; confirmacao.value = ''; backups.value = []; copia.value = null; origemRestauro.value = ''; erro.value = ''; pendente = null
 }
-function voltar() { limparFluxo(); modo.value = acesso.configurada ? 'entrar' : 'escolher' }
+function voltar() { limparFluxo(); modo.value = acesso.configurada ? 'boas' : 'escolher' }
 function irCodigo() { erro.value = ''; codigoDigitado.value = ''; modo.value = 'codigo' }
 </script>
 
 <template>
-  <main class="acesso">
+  <main v-if="modo === 'boas'" class="tela-entrada">
+    <section class="painel">
+      <div class="painel-topo">
+        <span class="painel-marca"><Roseta :tam="24" sobre />Airmed</span>
+        <span class="utilidades">
+          <button type="button" class="util" :aria-label="`Aparência: ${NOME_MODO[estado.prefs.modo]}. Trocar`" @click="trocarAparencia"><Icone nome="contraste" :tam="20" :traco="1.8" /></button>
+          <button type="button" class="util" aria-label="Ajuda" @click="ajuda = { titulo: 'Entrada', texto: ['Tomei, SOS e Backup pedem a sua digital, PIN ou senha só no toque. Depois vão direto para o que você escolheu.', 'Adiar não mostra nada: só deixa o lembrete da vez para daqui a 10 minutos.', 'Nada do que você cadastrou aparece nesta tela.'] }"><Icone nome="ajuda" :tam="20" :traco="1.8" /></button>
+        </span>
+      </div>
+      <div class="saudacao">
+        <small>{{ dataLonga(hoje) }}</small>
+        <h1>{{ saudacao }}</h1>
+      </div>
+      <span class="meio"></span>
+      <div class="frase-bloco">
+        <p class="frase-grande">{{ frase }}</p>
+        <p class="frase-sub">Remédios e rotinas, só no seu aparelho.</p>
+      </div>
+      <div class="atalhos" role="group" aria-label="Atalhos">
+        <button v-for="a in ATALHOS" :key="a.id" type="button" class="atalho" :aria-label="a.tranca ? `${a.nome} (pede a digital ou o PIN)` : a.nome" @click="atalho(a)">
+          <span class="atalho-icone"><Icone :nome="a.icone" :tam="22" :traco="1.8" /><Icone v-if="a.tranca" nome="cadeado" :tam="11" :traco="2" class="cadeadinho" /></span>
+          <span>{{ a.nome }}</span>
+        </button>
+      </div>
+      <p v-if="recado" class="recado" role="status">{{ recado }}</p>
+    </section>
+    <div class="lado-acessar">
+      <p class="pc-rotulo">Atalhos</p>
+      <div class="atalhos pc" role="group" aria-label="Atalhos">
+        <button v-for="a in ATALHOS" :key="a.id" type="button" class="atalho" :aria-label="a.tranca ? `${a.nome} (pede a digital ou o PIN)` : a.nome" @click="atalho(a)">
+          <span class="atalho-icone"><Icone :nome="a.icone" :tam="22" :traco="1.8" /></span>
+          <Icone v-if="a.tranca" nome="cadeado" :tam="12" :traco="2" class="cadeadinho" />
+          <span>{{ a.nome }}</span>
+        </button>
+      </div>
+      <button type="button" class="acessar" @click="acessar"><Icone nome="inicio" :tam="22" :traco="1.8" /><span>Acessar</span><Icone nome="direita" :tam="20" :traco="2" /></button>
+      <p v-if="recado" class="recado pc" role="status">{{ recado }}</p>
+      <p class="pc-nota">O cadeado pede a digital, o PIN ou a senha só no toque.</p>
+    </div>
+  </main>
+  <main v-else class="acesso">
     <section class="topo" :class="{ compacto: modo === 'entrar' }">
       <div class="marca"><Roseta :tam="modo === 'entrar' ? 30 : 60" sobre /></div>
       <strong class="nome-app">Airmed</strong>
@@ -359,13 +451,14 @@ function irCodigo() { erro.value = ''; codigoDigitado.value = ''; modo.value = '
           </div>
         </template>
         <div v-else class="com-bio">
-          <label class="entrada"><span class="so-leitor">Senha ou PIN</span><input v-model="senha" type="password" autocomplete="current-password" placeholder="Senha ou PIN" autofocus></label>
+          <label class="tela-entrada"><span class="so-leitor">Senha ou PIN</span><input v-model="senha" type="password" autocomplete="current-password" placeholder="Senha ou PIN" autofocus></label>
           <button v-if="bioDisponivel" type="button" class="bio-mini" aria-label="Entrar com biometria" :disabled="carregando" @click="entrarComBiometria()"><Icone nome="digital" :tam="22" :traco="1.8" /></button>
         </div>
         <p v-if="espera > 0" class="erro">Muitas tentativas. Aguarde {{ espera }}s.</p>
         <p v-else-if="erro" class="erro" role="alert">{{ erro }}</p>
         <button type="submit" class="botao cheio grande" :disabled="carregando || espera > 0 || (ehPin && senha.length < 4)">{{ carregando ? 'Aguarde…' : 'Entrar' }}</button>
         <div class="links">
+          <button type="button" class="link" @click="voltar">Voltar</button>
           <button type="button" class="link" @click="irCodigo">Esqueci a senha</button>
           <button type="button" class="link" @click="folha = true">Restaurar backup</button>
         </div>
@@ -375,9 +468,9 @@ function irCodigo() { erro.value = ''; codigoDigitado.value = ''; modo.value = '
       <form v-else-if="['criar', 'redefinir', 'nova-senha'].includes(modo)" class="formulario" @submit.prevent="enviar">
         <h1>{{ titulo }}<button type="button" class="interroga" aria-label="Ajuda: sobre a senha" @click="ajuda = { titulo: 'Sobre a senha', texto: ajudaCadastro }">?</button></h1>
         <p v-if="subtitulo" class="apoio">{{ subtitulo }}</p>
-        <div v-if="modo === 'criar'" class="campo"><label for="ac-apelido">Apelido</label><div class="entrada"><input id="ac-apelido" v-model="apelido" autocomplete="nickname" maxlength="30" placeholder="Seu nome no app" autofocus></div></div>
-        <div class="campo"><label for="ac-senha">Senha ou PIN</label><div class="entrada"><input id="ac-senha" v-model="senha" type="password" autocomplete="new-password" placeholder="4+ números ou 6+ caracteres"></div></div>
-        <div class="campo"><label for="ac-repete">Repita a senha ou PIN</label><div class="entrada"><input id="ac-repete" v-model="confirmacao" type="password" autocomplete="new-password" placeholder="••••••••"></div></div>
+        <div v-if="modo === 'criar'" class="campo"><label for="ac-apelido">Apelido</label><div class="tela-entrada"><input id="ac-apelido" v-model="apelido" autocomplete="nickname" maxlength="30" placeholder="Seu nome no app" autofocus></div></div>
+        <div class="campo"><label for="ac-senha">Senha ou PIN</label><div class="tela-entrada"><input id="ac-senha" v-model="senha" type="password" autocomplete="new-password" placeholder="4+ números ou 6+ caracteres"></div></div>
+        <div class="campo"><label for="ac-repete">Repita a senha ou PIN</label><div class="tela-entrada"><input id="ac-repete" v-model="confirmacao" type="password" autocomplete="new-password" placeholder="••••••••"></div></div>
         <p v-if="erro" class="erro" role="alert">{{ erro }}</p>
         <button type="submit" class="botao cheio grande" :disabled="carregando">{{ carregando ? 'Aguarde…' : 'Salvar senha e entrar' }}</button>
         <button v-if="modo === 'criar' && !migrando" type="button" class="link" @click="voltar">Voltar</button>
@@ -388,7 +481,7 @@ function irCodigo() { erro.value = ''; codigoDigitado.value = ''; modo.value = '
       <form v-else-if="modo === 'codigo'" class="formulario" @submit.prevent="enviar">
         <h1>{{ titulo }}</h1>
         <p class="apoio">{{ subtitulo }}</p>
-        <div class="campo"><label for="ac-codigo">Código de recuperação</label><div class="entrada"><input id="ac-codigo" v-model="codigoDigitado" class="num" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-JKLM-NPQR-STUV-WXYZ" autofocus></div></div>
+        <div class="campo"><label for="ac-codigo">Código de recuperação</label><div class="tela-entrada"><input id="ac-codigo" v-model="codigoDigitado" class="num" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-JKLM-NPQR-STUV-WXYZ" autofocus></div></div>
         <p v-if="espera > 0" class="erro">Muitas tentativas. Aguarde {{ espera }}s.</p>
         <p v-else-if="erro" class="erro" role="alert">{{ erro }}</p>
         <button type="submit" class="botao cheio grande" :disabled="carregando || espera > 0 || !codigoDigitado">{{ carregando ? 'Conferindo…' : 'Continuar' }}</button>
@@ -463,7 +556,7 @@ function irCodigo() { erro.value = ''; codigoDigitado.value = ''; modo.value = '
     <!-- Janela "Restaurar backup": senha, conferência e conteúdo -->
     <Janela v-if="copia" titulo="Restaurar backup" sair="Voltar" :ao-fechar="fecharCopia">
       <p class="texto">Digite a senha desta cópia.</p>
-      <div class="campo"><label for="ac-segredo">Senha do backup ou código de recuperação</label><div class="entrada"><input id="ac-segredo" v-model="segredo" type="password" autocomplete="off" placeholder="Senha da época do backup ou o código" :disabled="carregando" @keyup.enter="conferir"></div></div>
+      <div class="campo"><label for="ac-segredo">Senha do backup ou código de recuperação</label><div class="tela-entrada"><input id="ac-segredo" v-model="segredo" type="password" autocomplete="off" placeholder="Senha da época do backup ou o código" :disabled="carregando" @keyup.enter="conferir"></div></div>
       <p v-if="conferindo" class="apoio" role="status" aria-live="polite">Conferindo backup…</p>
       <div v-if="resultado" class="cartao conteudo">
         <b>Conteúdo do backup</b>
@@ -482,7 +575,7 @@ function irCodigo() { erro.value = ''; codigoDigitado.value = ''; modo.value = '
       <p class="texto">O Airmed guarda tudo <b>só neste aparelho</b>. Não existe cópia em servidor.</p>
       <p v-if="zerarGoogle" class="texto">Sem a senha ou o código, os <b>backups desta conta Google não abrem mais</b>. Você começa um cadastro novo.</p>
       <p v-else class="texto">Sem a senha ou o código, os <b>backups que você já fez também não abrem</b>.</p>
-      <div class="campo"><label for="ac-apagar">Digite <b>APAGAR</b> para confirmar</label><div class="entrada"><input id="ac-apagar" v-model="textoZerar" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="APAGAR" @keyup.enter="confirmarZerar"></div></div>
+      <div class="campo"><label for="ac-apagar">Digite <b>APAGAR</b> para confirmar</label><div class="tela-entrada"><input id="ac-apagar" v-model="textoZerar" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="APAGAR" @keyup.enter="confirmarZerar"></div></div>
       <template #pe>
         <button type="button" class="botao suave grande cresce" @click="zerarAberto = false">Cancelar</button>
         <button type="button" class="botao perigo grande cresce" :disabled="!podeZerar" @click="confirmarZerar">Apagar tudo</button>
@@ -503,6 +596,50 @@ function irCodigo() { erro.value = ''; codigoDigitado.value = ''; modo.value = '
 </template>
 
 <style scoped>
+/* Tela de entrada (padrão Alt Design, seção 5) */
+.tela-entrada { width: 100%; min-height: 100dvh; display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding: 0 0 calc(12px + var(--base-segura)); background: var(--fundo); }
+.painel { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: calc(18px + var(--topo-seguro)) 22px 22px; border-radius: 0 0 32px 32px; color: #FFFFFF;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--hero-a) 70%, #000) 0%, var(--hero-b) 45%, color-mix(in srgb, var(--hero-a) 55%, #000) 100%); }
+.painel-topo { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.painel-marca { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 800; }
+.utilidades { display: flex; gap: 4px; }
+.util { width: 44px; height: 44px; border-radius: 14px; display: flex; align-items: center; justify-content: center; color: #FFFFFF; }
+.saudacao { display: flex; flex-direction: column; gap: 4px; padding-top: 18px; }
+.saudacao small { font-size: 14px; font-weight: 600; opacity: 0.85; }
+.saudacao small::first-letter { text-transform: uppercase; }
+.saudacao h1 { font-size: 32px; line-height: 38px; font-weight: 800; letter-spacing: -0.02em; }
+.meio { flex: 1; min-height: 24px; }
+.frase-grande { white-space: pre-line; font-size: 32px; line-height: 36px; font-weight: 800; letter-spacing: -0.02em; }
+.frase-sub { font-size: 14px; opacity: 0.85; margin-top: 6px; }
+.atalhos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.atalho { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: #FFFFFF; min-height: 44px; }
+.atalho-icone { position: relative; width: 100%; max-width: 76px; aspect-ratio: 1; border-radius: 20px; background: rgba(255, 255, 255, 0.14); display: flex; align-items: center; justify-content: center; }
+.cadeadinho { position: absolute; top: 7px; right: 7px; opacity: 0.85; }
+.recado { font-size: 13px; font-weight: 700; background: rgba(255, 255, 255, 0.16); padding: 10px 12px; border-radius: 14px; }
+.lado-acessar { padding: 0 12px; display: flex; flex-direction: column; gap: 10px; }
+.lado-acessar .pc-rotulo, .lado-acessar .atalhos.pc, .lado-acessar .pc-nota, .recado.pc { display: none; }
+.acessar { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 0 20px; border-radius: 24px; background: var(--hero-b); color: #FFFFFF; font-size: 19px; font-weight: 800; box-shadow: var(--sombra-hero); }
+.acessar span { flex: 1; text-align: left; }
+@media (min-width: 900px) {
+  .tela-entrada { flex-direction: row; align-items: stretch; gap: 0; padding: 24px; min-height: 100dvh; }
+  .painel { flex: 1.15; border-radius: 32px; padding: 40px 48px 48px; }
+  .painel .atalhos, .painel .recado { display: none; }
+  .frase-grande { font-size: 56px; line-height: 60px; }
+  .lado-acessar { flex: 1; justify-content: center; padding: 0 clamp(24px, 6vw, 96px); max-width: 640px; }
+  .lado-acessar .pc-rotulo { display: block; font-size: 13px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--apoio); }
+  .lado-acessar .atalhos.pc { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+  .atalhos.pc .atalho { position: relative; color: var(--texto); background: var(--cartao); border-radius: 22px; box-shadow: var(--sombra-leve); padding: 22px 12px 18px; font-size: 15px; }
+  .atalhos.pc .atalho-icone { width: 52px; max-width: none; border-radius: 16px; background: var(--chip); color: var(--sobre-chip); }
+  .atalhos.pc .cadeadinho { position: absolute; top: 12px; right: 12px; color: var(--apoio); }
+  .lado-acessar .acessar { min-height: 60px; border-radius: 18px; background: var(--primaria); color: var(--sobre-primaria); box-shadow: none; margin-top: 6px; }
+  .lado-acessar .pc-nota { display: block; text-align: center; font-size: 13px; color: var(--apoio); }
+  .recado.pc { display: block; color: var(--texto); background: var(--cartao-2); }
+}
+@media (min-width: 600px) and (max-width: 899px) {
+  .tela-entrada { max-width: 640px; margin: 0 auto; }
+  .atalho-icone { max-width: 96px; }
+}
+
 .acesso { min-height: 100dvh; max-width: 440px; margin: 0 auto; padding: calc(24px + var(--topo-seguro)) 20px 20px; display: flex; flex-direction: column; gap: 22px; }
 .topo { display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 12px; }
 .marca { width: 96px; height: 96px; border-radius: 28px; background: var(--hero); box-shadow: var(--sombra-hero); display: flex; align-items: center; justify-content: center; }
