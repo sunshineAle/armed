@@ -1,3 +1,4 @@
+import { Capacitor, registerPlugin } from '@capacitor/core'
 // Acesso no aparelho, na mesma lógica do Dagda Capital. Não existe servidor: fica só um hash da senha (PBKDF2 + sal).
 // No cadastro o app cria uma CHAVE MESTRA aleatória (é ela que tranca os backups) e uma CHAVE DE RECUPERAÇÃO de
 // 24 caracteres. A chave mestra fica guardada embrulhada duas vezes: pela senha e pela chave de recuperação.
@@ -166,9 +167,14 @@ export function iniciarAutoBloqueio() {
 // A biometria só AUTORIZA a tela de entrada. Ao ativar (com o app já aberto pela senha), o app cria uma chave que ele
 // mesmo não consegue exportar e guarda a senha trancada por ela. Biometria aprovada -> abre a senha -> passa pela
 // mesma conferência da senha. A senha continua valendo sempre; trocar a senha reembrulha.
+// No app Android (capa) o WebView não tem WebAuthn: a digital usa o cofre do Android (BiometriaPlugin.java).
+// A senha fica trancada por uma chave do Android Keystore que só abre com a digital forte (anotação 16).
 const CHAVE_BIO = 'airmed:bio'
 let registroBio = null
+const NATIVO = Capacitor.isNativePlatform()
+const BioNativa = NATIVO ? registerPlugin('Biometria') : null
 export async function biometriaSuportada() {
+  if (NATIVO) { try { return (await BioNativa.disponivel()).disponivel } catch { return false } }
   try {
     if (!window.PublicKeyCredential || !navigator.credentials || !crypto.subtle) return false
     return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()
@@ -176,7 +182,8 @@ export async function biometriaSuportada() {
 }
 export async function carregarBiometria() {
   try { registroBio = (await kvGet(CHAVE_BIO)) || null } catch { registroBio = null }
-  if (registroBio && !(registroBio.chave && registroBio.ct && registroBio.cred)) registroBio = null
+  const valido = registroBio && (registroBio.nativo ? registroBio.ct && registroBio.iv : registroBio.chave && registroBio.ct && registroBio.cred)
+  if (!valido) registroBio = null
   acesso.biometria = !!registroBio
   return !!registroBio
 }
@@ -191,11 +198,20 @@ async function marcarBio(reg) {
 }
 async function reembrulharBiometria() {
   if (!registroBio || senhaMemoria === null) return
+  // Na digital do Android, trancar de novo pede a digital: com a senha nova, a pessoa ativa outra vez em Ajustes.
+  if (registroBio.nativo) { await desativarBiometria(); return }
   try { const iv = aleatorio(12); await marcarBio({ ...registroBio, iv, ct: await trancar(senhaMemoria, registroBio.chave, iv) }) } catch { await desativarBiometria() }
 }
 export async function ativarBiometria() {
   if (senhaMemoria === null) throw new Error('Desbloqueie o app com a senha antes de ativar.')
   if (!(await biometriaSuportada())) throw new Error('Este aparelho não oferece desbloqueio por biometria.')
+  if (NATIVO) {
+    let r
+    try { r = await BioNativa.trancar({ texto: senhaMemoria }) }
+    catch (e) { throw new Error(e?.code === 'CANCELADO' ? 'Ativação cancelada.' : 'Não foi possível ativar a digital neste aparelho.') }
+    await marcarBio({ v: 2, nativo: true, ct: r.ct, iv: r.iv, criada_em: new Date().toISOString() })
+    return
+  }
   let cred
   try {
     cred = await navigator.credentials.create({ publicKey: {
@@ -212,10 +228,22 @@ export async function ativarBiometria() {
   const iv = aleatorio(12)
   await marcarBio({ v: 1, cred: new Uint8Array(cred.rawId), chave, iv, ct: await trancar(senhaMemoria, chave, iv), criada_em: new Date().toISOString() })
 }
-export async function desativarBiometria() { await marcarBio(null) }
+export async function desativarBiometria() {
+  if (NATIVO) { try { await BioNativa.apagar() } catch { /* sem chave */ } }
+  await marcarBio(null)
+}
 export async function desbloquearComBiometria() {
   if (!registroBio) await carregarBiometria()
   if (!registroBio) throw new Error('A biometria não está ativada neste aparelho.')
+  if (registroBio.nativo) {
+    let senha
+    try { senha = (await BioNativa.abrir({ ct: registroBio.ct, iv: registroBio.iv })).texto }
+    catch (e) {
+      if (e?.code === 'INVALIDADA') { await desativarBiometria(); throw new Error('Uma digital nova foi cadastrada no celular. Use a senha ou PIN e ative a digital de novo.') }
+      throw new Error(e?.code === 'CANCELADO' ? 'Desbloqueio cancelado. Use a senha ou PIN.' : 'Não foi possível usar a digital. Use a senha ou PIN.')
+    }
+    return entrarComSenhaDaBiometria(senha)
+  }
   try {
     await navigator.credentials.get({ publicKey: {
       challenge: aleatorio(32), timeout: 60000, userVerification: 'required',
@@ -225,6 +253,9 @@ export async function desbloquearComBiometria() {
   let senha
   try { senha = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: registroBio.iv }, registroBio.chave, registroBio.ct)) }
   catch { await desativarBiometria(); throw new Error('A biometria precisa ser ativada de novo. Use a senha ou PIN.') }
+  return entrarComSenhaDaBiometria(senha)
+}
+async function entrarComSenhaDaBiometria(senha) {
   if (!(await conferirSenha(senha))) { await desativarBiometria(); throw new Error('A senha mudou. Use a senha ou PIN e ative a biometria de novo.') }
   zerarFalhas()
   senhaMemoria = senha
