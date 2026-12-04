@@ -597,8 +597,9 @@ function irCodigo() { erro.value = ''; codigoDigitado.value = ''; modo.value = '
 
 <style scoped>
 /* Tela de entrada (padrão Alt Design, seção 5) */
-.tela-entrada { width: 100%; min-height: 100dvh; display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding: 0 0 calc(12px + var(--base-segura)); background: var(--fundo); }
-.painel { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: calc(18px + var(--topo-seguro)) 22px 22px; border-radius: 0 0 32px 32px; color: #FFFFFF;
+/* Celular e tablet em pé (print 1 da prancha): a faixa "Acessar" é o fundo da tela, por baixo do painel. */
+.tela-entrada { width: 100%; min-height: 100dvh; display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; background: var(--hero-b); }
+.painel { position: relative; z-index: 1; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22); flex: 1; display: flex; flex-direction: column; gap: 14px; padding: calc(18px + var(--topo-seguro)) 22px 22px; border-radius: 0 0 32px 32px; color: #FFFFFF;
   background: linear-gradient(180deg, color-mix(in srgb, var(--hero-a) 70%, #000) 0%, var(--hero-b) 45%, color-mix(in srgb, var(--hero-a) 55%, #000) 100%); }
 .painel-topo { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
 .painel-marca { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 800; }
@@ -616,12 +617,13 @@ function irCodigo() { erro.value = ''; codigoDigitado.value = ''; modo.value = '
 .atalho-icone { position: relative; width: 100%; max-width: 76px; aspect-ratio: 1; border-radius: 20px; background: rgba(255, 255, 255, 0.14); display: flex; align-items: center; justify-content: center; }
 .cadeadinho { position: absolute; top: 7px; right: 7px; opacity: 0.85; }
 .recado { font-size: 13px; font-weight: 700; background: rgba(255, 255, 255, 0.16); padding: 10px 12px; border-radius: 14px; }
-.lado-acessar { padding: 0 12px; display: flex; flex-direction: column; gap: 10px; }
+.lado-acessar { padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .lado-acessar .pc-rotulo, .lado-acessar .atalhos.pc, .lado-acessar .pc-nota, .recado.pc { display: none; }
-.acessar { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 0 20px; border-radius: 24px; background: var(--hero-b); color: #FFFFFF; font-size: 19px; font-weight: 800; box-shadow: var(--sombra-hero); }
+.acessar { display: flex; align-items: center; gap: 14px; width: 100%; min-height: calc(84px + var(--base-segura)); padding: 0 28px var(--base-segura); border-radius: 0; background: transparent; color: #FFFFFF; font-size: 19px; font-weight: 800; }
 .acessar span { flex: 1; text-align: left; }
 @media (min-width: 900px) {
-  .tela-entrada { flex-direction: row; align-items: stretch; gap: 0; padding: 24px; min-height: 100dvh; }
+  .tela-entrada { flex-direction: row; align-items: stretch; gap: 0; padding: 24px; min-height: 100dvh; background: var(--fundo); }
+  .painel { box-shadow: none; }
   .painel { flex: 1.15; border-radius: 32px; padding: 40px 48px 48px; }
   .painel .atalhos, .painel .recado { display: none; }
   .frase-grande { font-size: 56px; line-height: 60px; }
@@ -631,12 +633,13 @@ function irCodigo() { erro.value = ''; codigoDigitado.value = ''; modo.value = '
   .atalhos.pc .atalho { position: relative; color: var(--texto); background: var(--cartao); border-radius: 22px; box-shadow: var(--sombra-leve); padding: 22px 12px 18px; font-size: 15px; }
   .atalhos.pc .atalho-icone { width: 52px; max-width: none; border-radius: 16px; background: var(--chip); color: var(--sobre-chip); }
   .atalhos.pc .cadeadinho { position: absolute; top: 12px; right: 12px; color: var(--apoio); }
-  .lado-acessar .acessar { min-height: 60px; border-radius: 18px; background: var(--primaria); color: var(--sobre-primaria); box-shadow: none; margin-top: 6px; }
+  .lado-acessar .acessar { min-height: 60px; padding: 0 20px; border-radius: 18px; background: var(--primaria); color: var(--sobre-primaria); box-shadow: none; margin-top: 6px; }
   .lado-acessar .pc-nota { display: block; text-align: center; font-size: 13px; color: var(--apoio); }
   .recado.pc { display: block; color: var(--texto); background: var(--cartao-2); }
 }
 @media (min-width: 600px) and (max-width: 899px) {
-  .tela-entrada { max-width: 640px; margin: 0 auto; }
+  .painel { padding-left: 40px; padding-right: 40px; }
+  .acessar { padding-left: 40px; padding-right: 40px; }
   .atalho-icone { max-width: 96px; }
 }
 

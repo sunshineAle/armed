@@ -210,13 +210,19 @@ const AVISOS_VAL = [{ nome: '60 e 15 dias', dias: [60, 15] }, { nome: '30 e 7 di
     <div class="linha sem-toque">
       <span class="quadro-icone pequeno"><Icone nome="baixar" :tam="18" /></span>
       <span class="linha-texto">
-        <b>{{ atualizacao.nova ? `Versão nova: ${atualizacao.nova.versao} (montagem ${atualizacao.nova.codigo})` : 'Versão deste app' }}</b>
-        <small class="num">{{ VERSAO }}{{ atualizacao.codigo ? ` · montagem ${atualizacao.codigo}` : '' }}{{ atualizacao.emDia ? ' · em dia' : '' }}</small>
+        <b>{{ atualizacao.nova ? `Versão nova: ${atualizacao.nova.versao}${atualizacao.nova.teste ? ' de teste' : ''} (montagem ${atualizacao.nova.codigo})` : 'Versão deste app' }}</b>
+        <small class="num">{{ VERSAO }}{{ atualizacao.codigo ? ` · montagem ${atualizacao.codigo}` : '' }}</small>
       </span>
     </div>
     <button v-if="atualizacao.nova" type="button" class="botao cheio" @click="baixarAtualizacao">Baixar e atualizar</button>
     <button v-else type="button" class="botao suave" :disabled="atualizacao.procurando" @click="procurarAtualizacao">{{ atualizacao.procurando ? 'Procurando…' : 'Procurar atualização' }}</button>
+    <p v-if="atualizacao.emDia" class="nota forte" role="status">Você já tem a versão mais nova.</p>
     <p v-if="atualizacao.erro" class="erro" role="alert">{{ atualizacao.erro }}</p>
+    <label class="linha" style="cursor:pointer">
+      <span class="quadro-icone pequeno"><Icone nome="info" :tam="18" /></span>
+      <span class="linha-texto"><b>Receber versões de teste</b><small>Inclui as versões que ainda não foram para a principal</small></span>
+      <input v-model="estado.prefs.versoesTeste" type="checkbox" class="interruptor" @change="atualizacao.nova = null; atualizacao.emDia = false">
+    </label>
     <p class="nota">O download abre no navegador. Depois, toque no arquivo e em "Atualizar": seus dados continuam no aparelho.</p>
   </section>
 

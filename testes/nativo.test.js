@@ -71,3 +71,18 @@ describe('capa Android: o que fica agendado', () => {
     expect(idDe('x')).toBeGreaterThan(0)
   })
 })
+
+describe('atualização pelo app', () => {
+  it('escolhe a montagem mais nova e respeita as versões de teste', async () => {
+    const { escolherLancamento } = await import('../src/nucleo/nativo.js')
+    const apk = [{ name: 'Airmed.apk', browser_download_url: 'https://github.com/sunshineAle/armed/x.apk' }]
+    const lista = [
+      { tag_name: 'apk-0.9.2-9', prerelease: true, assets: apk },
+      { tag_name: 'apk-0.9.1-5', prerelease: false, assets: apk },
+      { tag_name: 'apk-0.9.3-12', draft: true, assets: apk },
+    ]
+    expect(escolherLancamento(lista).codigo).toBe(9)
+    expect(escolherLancamento(lista, false).codigo).toBe(5)
+    expect(escolherLancamento([])).toBe(null)
+  })
+})

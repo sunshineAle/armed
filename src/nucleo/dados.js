@@ -10,7 +10,7 @@ const vazio = () => ({
   remedios: [], rotinas: [], registros: [],
   adiados: {}, avisados: {},
   categorias: [...CATEGORIAS_PADRAO],
-  prefs: { modo: 'sistema', tema: 'ervas', nomeNaNotificacao: false, vista: 'periodo', som: true, avisosValidade: [30, 7] },
+  prefs: { modo: 'sistema', tema: 'ervas', nomeNaNotificacao: false, vista: 'periodo', som: true, avisosValidade: [30, 7], versoesTeste: true },
   backup: { ultimo: null, ultimoDestino: null, intervalo: 'semanal', desde: null },
 })
 
