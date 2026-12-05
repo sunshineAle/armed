@@ -240,7 +240,7 @@ export function estoqueInfo(estado, r, hoje) {
   const dias = consumo > 0 ? Math.floor(e.qtd / consumo) : null
   const falta = faltaUsar(estado, r, hoje)
   if (falta !== null && e.qtd >= falta) return { texto: `Estoque: ${qtd}, dá até o fim`, repor: '', dias }
-  const texto = dias === null ? `Estoque: ${qtd}` : `Estoque: ${qtd}, dá para uns ${dias} dias`
+  const texto = dias === null ? `Estoque: ${qtd}` : (dias === 1 ? `Estoque: ${qtd}, dá para 1 dia` : `Estoque: ${qtd}, dá para uns ${dias} dias`)
   const aviso = r.avisoReposicao ?? 7
   const repor = avisa && dias !== null && dias <= aviso
     ? (dias <= 0 ? 'acabou · hora de repor' : (dias === 1 ? 'acaba amanhã · hora de repor' : `acaba em uns ${dias} dias · hora de repor`))

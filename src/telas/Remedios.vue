@@ -29,14 +29,15 @@ function cartao(r) {
     pe: `${doseTexto(r.dose ?? 1, r.forma)} por dose · ${duracaoTexto(estado, r, hoje.value)}`,
   }
 }
-// Rodapé do cartão: "30 no estoque · ~12 dias", "6 no estoque · dá até o fim" ou o nível marcado.
+// Linha curta do estoque para o destaque: "30 no estoque · dá para uns 12 dias" (por extenso, nunca "~"), "dá até o fim" ou o nível.
 function estoquePe(r, est) {
   const e = r.estoque
   if (!e) return ''
   if (e.tipo === 'nivel') return { cheio: 'Frasco cheio', metade: 'Frasco pela metade', acabando: 'Frasco acabando' }[e.nivel] || ''
   const q = `${numero(e.qtd)} no estoque`
   if (est.texto.includes('até o fim')) return `${q} · dá até o fim`
-  return est.dias !== null && est.dias !== undefined ? `${q} · ~${est.dias} ${est.dias === 1 ? 'dia' : 'dias'}` : q
+  if (est.dias === null || est.dias === undefined) return q
+  return est.dias === 1 ? `${q} · dá para 1 dia` : `${q} · dá para uns ${est.dias} dias`
 }
 const tratamentos = computed(() => estado.remedios.filter((r) => r.tipo === 'tratamento'))
 const ativos = computed(() => tratamentos.value.filter((r) => !terminado(estado, r, hoje.value)))
@@ -115,24 +116,25 @@ const resumo = computed(() => {
       <span class="rotulo">{{ g.nome }}</span>
       <div class="lista-cartoes">
         <button v-for="c in g.itens" :key="c.r.id" type="button" class="bloco rem" :aria-label="`Abrir ${c.nome}: ${c.freq}, ${c.hoje}`" @click="abrir('remedio', { id: c.r.id })">
-          <span class="rem-cabeca">
-            <span class="quadro-icone"><Icone :nome="c.r.forma" :tam="20" /></span>
-            <span class="rem-titulo">
+          <span class="quadro-icone rem-icone"><Icone :nome="c.r.forma" :tam="20" /></span>
+          <span class="rem-andares">
+            <span class="rem-topo">
               <span class="rem-nome">{{ c.nome }}</span>
-              <span class="rem-sub">{{ forma(c.r.forma).nome }} · {{ c.freqDose }}</span>
+              <span class="chip contorno rem-freq">{{ c.freq }}</span>
             </span>
-            <span v-if="c.dosesHoje" class="rem-doses num" :class="{ completo: c.feitasHoje === c.dosesHoje }"><b>{{ c.feitasHoje }}/{{ c.dosesHoje }}</b>hoje</span>
-            <span v-else class="rem-doses"><small>Não tem hoje</small></span>
-          </span>
-          <span class="rem-meio">
-            <span class="horas"><span v-for="h in c.horas" :key="h.h" class="bloco-hora num">{{ h.h }}<i v-if="h.dose">· {{ h.dose }}</i></span></span>
-            <span v-if="c.dur !== 'Uso contínuo'" class="chip contorno num">{{ c.dur }}</span>
-          </span>
-          <span v-if="c.estoquePe || c.est.repor || c.est.acabando || c.val?.aviso" class="rem-pe">
-            <span class="num">{{ c.estoquePe || 'Sem estoque anotado' }}</span>
-            <span v-if="c.est.repor" class="chip atencao"><Icone nome="atencao" :tam="13" :traco="1.8" />Hora de repor</span>
-            <span v-else-if="c.est.acabando" class="chip contorno"><Icone nome="info" :tam="13" :traco="1.6" />Acabando</span>
-            <span v-if="c.val?.aviso" class="chip" :class="c.val.vencido ? 'atrasado' : 'atencao'"><Icone nome="agenda" :tam="13" :traco="1.8" /><span class="num">{{ c.val.texto }}</span></span>
+            <span class="rem-meio">
+              <span class="horas"><span v-for="h in c.horas" :key="h.h" class="bloco-hora num">{{ h.h }}<i v-if="h.dose">· {{ h.dose }}</i></span></span>
+              <span class="rem-hoje num" :class="{ completo: c.dosesHoje && c.feitasHoje === c.dosesHoje }">{{ c.hoje }}</span>
+            </span>
+            <span class="rem-pe">
+              <span class="num">{{ c.pe }}</span>
+              <span v-if="c.est.texto" class="num">{{ c.est.texto }}</span>
+              <span v-if="c.est.repor || c.est.acabando || c.val?.aviso" class="rem-avisos">
+                <span v-if="c.est.repor" class="chip atencao"><Icone nome="atencao" :tam="13" :traco="1.8" />Hora de repor</span>
+                <span v-else-if="c.est.acabando" class="chip contorno"><Icone nome="info" :tam="13" :traco="1.6" />Acabando</span>
+                <span v-if="c.val?.aviso" class="chip" :class="c.val.vencido ? 'atrasado' : 'atencao'"><Icone nome="agenda" :tam="13" :traco="1.8" /><span class="num">{{ c.val.texto }}</span></span>
+              </span>
+            </span>
           </span>
         </button>
       </div>
@@ -177,7 +179,7 @@ const resumo = computed(() => {
       <span class="hero-rotulo">O que precisa de você agora · contado</span>
       <div class="estoque-hero">
         <b class="num">{{ destaqueEstoque.qtd }}</b>
-        <span><strong>no estoque<template v-if="destaqueEstoque.dias !== null && destaqueEstoque.dias !== undefined"> · ~{{ destaqueEstoque.dias }} {{ destaqueEstoque.dias === 1 ? 'dia' : 'dias' }}</template></strong><small>{{ destaqueEstoque.nome }} · {{ destaqueEstoque.sub }}</small></span>
+        <span><strong>no estoque<template v-if="destaqueEstoque.dias !== null && destaqueEstoque.dias !== undefined"> · {{ destaqueEstoque.dias === 1 ? 'dá para 1 dia' : `dá para uns ${destaqueEstoque.dias} dias` }}</template></strong><small>{{ destaqueEstoque.nome }} · {{ destaqueEstoque.sub }}</small></span>
       </div>
       <span class="chip atencao destaque-aviso"><Icone nome="atencao" :tam="14" :traco="1.8" /><span class="num">Atenção · {{ destaqueEstoque.repor }}</span></span>
       <div class="linha-botoes">
@@ -251,19 +253,20 @@ const resumo = computed(() => {
 .lista-cartoes { display: grid; grid-template-columns: 1fr; gap: 10px; }
 @media (min-width: 640px) { .lista-cartoes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 1200px) { .lista-cartoes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.rem { text-align: left; gap: 12px; padding: 14px 16px; }
-.rem-cabeca { display: flex; align-items: center; gap: 12px; }
+.rem { flex-direction: row; align-items: flex-start; text-align: left; gap: 12px; padding: 14px 16px; }
+.rem-icone { flex-shrink: 0; }
 .rem-titulo { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
-.rem-nome { font-size: 16px; line-height: 20px; font-weight: 800; overflow-wrap: anywhere; }
 .rem-sub { font-size: 13px; color: var(--apoio); }
-.rem-doses { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 54px; min-height: 48px; padding: 4px 8px; border-radius: 14px; background: var(--cartao-2); font-size: 11px; font-weight: 700; color: var(--apoio); flex-shrink: 0; text-align: center; }
-.rem-doses b { font-size: 17px; line-height: 20px; font-weight: 800; color: var(--texto); }
-.rem-doses.completo { background: var(--chip); color: var(--sobre-chip); }
-.rem-doses.completo b { color: var(--sobre-chip); }
-.rem-doses small { font-size: 11px; line-height: 14px; }
-.rem-meio { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.horas { display: flex; flex-wrap: wrap; gap: 6px; }
-.rem-pe { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--borda); font-size: 13px; font-weight: 600; color: var(--apoio); }
+.rem-andares { display: flex; flex-direction: column; gap: 10px; flex: 1; min-width: 0; }
+.rem-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.rem-nome { font-size: 16px; line-height: 20px; font-weight: 800; overflow-wrap: anywhere; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rem-freq { flex-shrink: 0; white-space: nowrap; }
+.rem-meio { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.horas { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.rem-hoje { flex-shrink: 0; font-size: 13px; font-weight: 800; color: var(--texto); white-space: nowrap; }
+.rem-hoje.completo { color: var(--primaria); }
+.rem-pe { display: flex; flex-direction: column; gap: 2px; padding-top: 10px; border-top: 1px solid var(--borda); font-size: 13px; font-weight: 600; color: var(--apoio); }
+.rem-avisos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 
 .sos-bloco { gap: 12px; }
 .sos-item { display: flex; flex-direction: column; gap: 10px; }
