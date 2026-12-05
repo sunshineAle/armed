@@ -5,7 +5,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core'
 import { LocalNotifications } from '@capacitor/local-notifications'
 import { App } from '@capacitor/app'
 import { estado, relogio, hoje, agoraMin } from './dados.js'
-import { diaComSituacao, fimDaJanela, PERTO_DO_FIM } from './motor.js'
+import { diaComSituacao, fimDaJanela, PERTO_DO_FIM, lembretesValidade } from './motor.js'
 import { somaDias, deISO, minutos, horaCurta } from './tempo.js'
 
 export const nativo = Capacitor.isNativePlatform()
@@ -61,6 +61,10 @@ export function planejar(est, diaHoje, minAgora, agoraMs = Date.now()) {
       }
     }
   }
+  for (const l of lembretesValidade(est, diaHoje, DIAS)) {
+    const em = quando(l.data, 9 * 60)
+    if (em.getTime() > agoraMs) lista.push({ ...l, em, hora: null })
+  }
   return lista.sort((a, b) => a.em - b.em).slice(0, LIMITE)
 }
 
@@ -110,28 +114,47 @@ async function iconeDoTema(t) {
 
 // Atualizar pelo próprio app (anotação 14): confere os lançamentos do GitHub e baixa o APK novo.
 // Só faz uma consulta pública ao GitHub; nenhum dado do app sai do aparelho.
-const LANCAMENTOS = 'https://api.github.com/repos/sunshineAle/armed/releases/latest'
-export const atualizacao = reactive({ procurando: false, nova: null, emDia: false, erro: '', versao: '', codigo: 0 })
+const LANCAMENTOS = 'https://api.github.com/repos/sunshineAle/armed/releases?per_page=20'
+const AbrirLink = registerPlugin('AbrirLink')
+export const atualizacao = reactive({ procurando: false, nova: null, emDia: false, erro: '', versao: '', codigo: 0, baixando: false })
+// Escolhe o APK mais novo (maior número de montagem). Versões de teste (das branches) entram se a pessoa quiser.
+// Função pura, testada em testes/nativo.test.js.
+export function escolherLancamento(lista, comTeste = true) {
+  let melhor = null
+  for (const l of lista || []) {
+    if (l.draft || (l.prerelease && !comTeste)) continue
+    const apk = (l.assets || []).find((a) => a.name.endsWith('.apk'))
+    const codigo = Number(String(l.tag_name || '').split('-').pop()) || 0
+    if (apk && codigo && (!melhor || codigo > melhor.codigo)) {
+      melhor = { versao: String(l.tag_name).split('-')[1] || '', codigo, url: apk.browser_download_url, teste: !!l.prerelease }
+    }
+  }
+  return melhor
+}
 export async function procurarAtualizacao() {
   if (!nativo) return
   atualizacao.procurando = true; atualizacao.erro = ''; atualizacao.emDia = false
   try {
     const info = await App.getInfo()
     atualizacao.versao = info.version; atualizacao.codigo = Number(info.build) || 0
-    const r = await fetch(LANCAMENTOS, { headers: { Accept: 'application/vnd.github+json' } })
-    if (!r.ok) throw new Error('sem resposta')
-    const l = await r.json()
-    const codigo = Number(String(l.tag_name || '').split('-').pop()) || 0
-    const apk = (l.assets || []).find((a) => a.name.endsWith('.apk'))
-    if (apk && codigo > atualizacao.codigo) {
-      atualizacao.nova = { versao: String(l.tag_name).split('-')[1] || '', codigo, url: apk.browser_download_url }
-    } else { atualizacao.nova = null; atualizacao.emDia = true }
+    let r
+    try { r = await fetch(LANCAMENTOS, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' }) } catch { throw new Error('Sem conexão com o GitHub. Confira a internet e tente de novo.') }
+    if (r.status === 403 || r.status === 429) throw new Error('O GitHub pediu uma pausa nas consultas. Tente de novo daqui a uma hora.')
+    if (!r.ok) throw new Error(`O GitHub não respondeu (código ${r.status}). Tente de novo mais tarde.`)
+    const melhor = escolherLancamento(await r.json(), estado.prefs.versoesTeste !== false)
+    if (melhor && melhor.codigo > atualizacao.codigo) atualizacao.nova = melhor
+    else { atualizacao.nova = null; atualizacao.emDia = true }
     try { localStorage.setItem('airmed-atualizacao-em', String(Date.now())) } catch { /* ok */ }
-  } catch { atualizacao.erro = 'Não deu para procurar agora. Confira a internet e tente de novo.' }
+  } catch (e) { atualizacao.erro = e?.message || 'Não deu para procurar agora. Tente de novo.' }
   finally { atualizacao.procurando = false }
 }
-// Abre o download no navegador do Android; depois é só tocar no arquivo e em "Atualizar".
-export function baixarAtualizacao() { if (atualizacao.nova) window.location.assign(atualizacao.nova.url) }
+// O WebView não baixa arquivos: o download abre no navegador do aparelho, que oferece instalar.
+export async function baixarAtualizacao() {
+  if (!atualizacao.nova) return
+  atualizacao.erro = ''
+  try { await AbrirLink.abrir({ url: atualizacao.nova.url }) }
+  catch { atualizacao.erro = 'Não deu para abrir o download. Baixe pelo navegador em github.com/sunshineAle/armed/releases.' }
+}
 
 export function iniciarNativo() {
   if (!nativo) return
@@ -140,7 +163,7 @@ export function iniciarNativo() {
   try { if (Date.now() - Number(localStorage.getItem('airmed-atualizacao-em') || 0) > 864e5) setTimeout(procurarAtualizacao, 4000) } catch { /* ok */ }
   let espera
   const depois = () => { clearTimeout(espera); espera = setTimeout(reagendar, 800) }
-  watch(() => [estado.remedios, estado.rotinas, estado.registros, estado.adiados, estado.prefs.nomeNaNotificacao, estado.iniciado], depois, { deep: true })
+  watch(() => [estado.remedios, estado.rotinas, estado.registros, estado.adiados, estado.prefs.nomeNaNotificacao, estado.prefs.avisosValidade, estado.iniciado], depois, { deep: true })
   App.addListener('appStateChange', ({ isActive }) => { relogio.agora = new Date(); if (isActive) reagendar() })
   // Tocar na notificação abre o app; o relógio do app mostra o alarme na tela.
   LocalNotifications.addListener('localNotificationActionPerformed', () => { relogio.agora = new Date() })

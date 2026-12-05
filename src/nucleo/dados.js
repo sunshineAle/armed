@@ -10,7 +10,7 @@ const vazio = () => ({
   remedios: [], rotinas: [], registros: [],
   adiados: {}, avisados: {},
   categorias: [...CATEGORIAS_PADRAO],
-  prefs: { modo: 'sistema', tema: 'ervas', nomeNaNotificacao: false, vista: 'periodo', som: true },
+  prefs: { modo: 'sistema', tema: 'ervas', nomeNaNotificacao: false, vista: 'periodo', som: true, avisosValidade: [30, 7], versoesTeste: true },
   backup: { ultimo: null, ultimoDestino: null, intervalo: 'semanal', desde: null },
 })
 
@@ -59,7 +59,16 @@ export function desfazer(chave) {
 
 function mexerEstoque(id, delta) {
   const r = remedioPor(id)
-  if (r?.estoque?.tipo === 'contado') r.estoque.qtd = Math.max(Math.round((r.estoque.qtd + delta) * 100) / 100, 0)
+  if (r?.estoque?.tipo !== 'contado') return
+  r.estoque.qtd = Math.max(Math.round((r.estoque.qtd + delta) * 100) / 100, 0)
+  if (r.estoque.lotes?.length) r.estoque.lotes = mexerLotes(r.estoque.lotes, delta)
+}
+// Usa primeiro a caixa que vence antes. Caixa com quantidade zerada sai da lista; "o resto" (q nulo) fica.
+export function mexerLotes(lotes, delta) {
+  const ord = lotes.map((l) => ({ ...l })).sort((a, b) => (a.v || '9999').localeCompare(b.v || '9999'))
+  const conta = ord.find((l) => typeof l.q === 'number' && (delta > 0 || l.q > 0))
+  if (conta) conta.q = Math.max(Math.round((conta.q + delta) * 100) / 100, 0)
+  return ord.filter((l) => l.q === null || l.q === undefined || l.q > 0)
 }
 
 export function tomarSOS(r, em = new Date()) {
@@ -90,6 +99,46 @@ export function sugestoesDeNome(texto, excetoId = null) {
   const n = normalizarNome(texto)
   if (n.length < 2) return []
   return estado.remedios.filter((r) => r.id !== excetoId && normalizarNome(r.nome).startsWith(n)).slice(0, 4)
+}
+// Juntar repetidos (anotação 11): dois cadastros do mesmo remédio. O app só pergunta; quem decide é a pessoa.
+// Fica o cadastro com uso (tratamento > SOS > guardado). Dois tratamentos não se juntam: cada um tem seus horários.
+const PESO = { tratamento: 3, sos: 2, guardado: 1 }
+export function repetidos(lista = estado.remedios) {
+  const vistos = new Map(); const pares = []
+  for (const r of lista) {
+    const k = `${normalizarNome(r.nome)}|${concTexto(r.conc)}`
+    if (!normalizarNome(r.nome)) continue
+    const outro = vistos.get(k)
+    if (outro && !(outro.tipo === 'tratamento' && r.tipo === 'tratamento')) {
+      const [fica, sai] = (PESO[r.tipo] || 0) > (PESO[outro.tipo] || 0) ? [r, outro] : [outro, r]
+      pares.push({ fica, sai })
+    } else if (!outro) vistos.set(k, r)
+  }
+  return pares
+}
+// qtd: 'fica' | 'sai' | 'soma' — qual quantidade continua. O histórico do que sai passa para o que fica.
+export function juntarRemedios(ficaId, saiId, qtd = 'soma') {
+  const fica = remedioPor(ficaId); const sai = remedioPor(saiId)
+  if (!fica || !sai || fica === sai) return
+  const a = fica.estoque; const b = sai.estoque
+  if (a?.tipo === 'contado' || b?.tipo === 'contado') {
+    const qa = a?.tipo === 'contado' ? a.qtd : 0; const qb = b?.tipo === 'contado' ? b.qtd : 0
+    const total = qtd === 'fica' ? qa : qtd === 'sai' ? qb : Math.round((qa + qb) * 100) / 100
+    const lotes = qtd === 'fica' ? (a?.lotes || []) : qtd === 'sai' ? (b?.lotes || []) : [...(a?.lotes || []), ...(b?.lotes || [])]
+    fica.estoque = { tipo: 'contado', qtd: total, ...(lotes.length ? { lotes } : {}) }
+  } else if (!a && b) fica.estoque = b
+  if (!fica.obs && sai.obs) fica.obs = sai.obs
+  for (const g of estado.registros) if (g.refId === saiId && g.tipo !== 'rot') g.refId = ficaId
+  estado.remedios = estado.remedios.filter((r) => r.id !== saiId)
+}
+// "Corrigir quantidade" rápido (aba Estoque). Diminuindo, tira das caixas que vencem antes.
+export function corrigirQuantidade(id, qtd) {
+  const r = remedioPor(id)
+  if (!r || qtd === null || qtd === '' || Number.isNaN(Number(qtd))) return
+  const novo = Math.max(Math.round(Number(qtd) * 100) / 100, 0)
+  const antes = r.estoque?.tipo === 'contado' ? r.estoque.qtd : 0
+  const lotes = r.estoque?.lotes?.length && novo < antes ? mexerLotes(r.estoque.lotes, novo - antes) : r.estoque?.lotes
+  r.estoque = { tipo: 'contado', qtd: novo, ...(lotes?.length ? { lotes } : {}) }
 }
 export function apagarRemedio(id) {
   estado.remedios = estado.remedios.filter((r) => r.id !== id)

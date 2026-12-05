@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { estado, relogio, hoje, agoraMin, tomarSOS, desfazer } from '../nucleo/dados.js'
-import { diaComSituacao, terminado, frequenciaTexto, duracaoTexto, estoqueInfo, sosInfo } from '../nucleo/motor.js'
+import { estado, relogio, hoje, agoraMin, tomarSOS, desfazer, repetidos } from '../nucleo/dados.js'
+import { diaComSituacao, terminado, frequenciaTexto, duracaoTexto, estoqueInfo, sosInfo, validadeInfo, TEXTO_DESCARTE } from '../nucleo/motor.js'
 import { horaCurta, horaReal, dataCurta } from '../nucleo/tempo.js'
 import { forma, doseTexto, numero, NIVEIS_ESTOQUE, nomeCompleto } from '../nucleo/formas.js'
 import { abrir, avisar } from '../nucleo/ui.js'
@@ -12,13 +12,14 @@ import HeroFolhas from '../componentes/HeroFolhas.vue'
 const aba = ref('tratamentos')
 usarDeslizar(aba, ['tratamentos', 'estoque'])
 const terminadosAbertos = ref(false)
+const val = (r) => validadeInfo(r, hoje.value, estado.prefs.avisosValidade ?? [30, 7])
 const doDia = computed(() => diaComSituacao(estado, hoje.value, hoje.value, agoraMin.value))
 
 function cartao(r) {
   const ocs = doDia.value.filter((o) => o.tipo === 'rem' && o.refId === r.id)
   const est = estoqueInfo(estado, r, hoje.value)
   return {
-    r, est, nome: nomeCompleto(r),
+    r, est, nome: nomeCompleto(r), val: val(r),
     feitasHoje: ocs.filter((o) => o.sit === 'feito').length, dosesHoje: ocs.length,
     dur: duracaoTexto(estado, r, hoje.value), freqDose: `${frequenciaTexto(r)} · ${doseTexto(r.dose ?? 1, r.forma)}`,
     estoquePe: estoquePe(r, est),
@@ -58,9 +59,11 @@ const contados = computed(() => comEstoque.value.filter((r) => r.estoque.tipo ==
   const unid = r.tipo === 'tratamento'
     ? (est.texto.includes('até o fim') ? 'dá até o fim' : (est.dias !== null && est.dias !== undefined ? `~${est.dias} ${est.dias === 1 ? 'dia' : 'dias'}` : forma(r.forma).varios))
     : forma(r.forma).varios
-  return { r, nome: nomeCompleto(r), sub: sub(r), qtd: numero(r.estoque.qtd), unid, repor: est.repor, dias: est.dias, varios: forma(r.forma).varios }
+  return { r, nome: nomeCompleto(r), sub: sub(r), qtd: numero(r.estoque.qtd), unid, repor: est.repor, acabando: est.acabando, dias: est.dias, varios: forma(r.forma).varios, val: val(r) }
 }))
-const niveis = computed(() => comEstoque.value.filter((r) => r.estoque.tipo === 'nivel').map((r) => ({ r, nome: nomeCompleto(r), sub: sub(r) })))
+const niveis = computed(() => comEstoque.value.filter((r) => r.estoque.tipo === 'nivel').map((r) => ({ r, nome: nomeCompleto(r), sub: sub(r), val: val(r) })))
+const pares = computed(() => repetidos(estado.remedios))
+const vencidos = computed(() => estado.remedios.filter((r) => val(r)?.vencido).map(nomeCompleto))
 const destaqueEstoque = computed(() => contados.value.filter((e) => e.repor).sort((a, b) => (a.dias ?? 0) - (b.dias ?? 0))[0] || null)
 
 function tomei(r) {
@@ -103,7 +106,7 @@ const resumo = computed(() => {
       </div>
       <span class="chip atencao destaque-aviso"><Icone nome="atencao" :tam="14" :traco="1.8" /><span class="num">Atenção · {{ destaque.est.repor }}</span></span>
       <div class="linha-botoes">
-        <button type="button" class="botao cheio cresce" @click="abrir('remedio', { id: destaque.r.id })">Registrar compra</button>
+        <button type="button" class="botao cheio cresce" @click="abrir('remedio', { id: destaque.r.id, compra: true })">Registrar compra</button>
         <button type="button" class="botao contorno" @click="abrir('remedio', { id: destaque.r.id })">Ver tratamento</button>
       </div>
     </section>
@@ -125,10 +128,11 @@ const resumo = computed(() => {
             <span class="horas"><span v-for="h in c.horas" :key="h.h" class="bloco-hora num">{{ h.h }}<i v-if="h.dose">· {{ h.dose }}</i></span></span>
             <span v-if="c.dur !== 'Uso contínuo'" class="chip contorno num">{{ c.dur }}</span>
           </span>
-          <span v-if="c.estoquePe || c.est.repor || c.est.acabando" class="rem-pe">
+          <span v-if="c.estoquePe || c.est.repor || c.est.acabando || c.val?.aviso" class="rem-pe">
             <span class="num">{{ c.estoquePe || 'Sem estoque anotado' }}</span>
             <span v-if="c.est.repor" class="chip atencao"><Icone nome="atencao" :tam="13" :traco="1.8" />Hora de repor</span>
             <span v-else-if="c.est.acabando" class="chip contorno"><Icone nome="info" :tam="13" :traco="1.6" />Acabando</span>
+            <span v-if="c.val?.aviso" class="chip" :class="c.val.vencido ? 'atrasado' : 'atencao'"><Icone nome="agenda" :tam="13" :traco="1.8" /><span class="num">{{ c.val.texto }}</span></span>
           </span>
         </button>
       </div>
@@ -177,23 +181,35 @@ const resumo = computed(() => {
       </div>
       <span class="chip atencao destaque-aviso"><Icone nome="atencao" :tam="14" :traco="1.8" /><span class="num">Atenção · {{ destaqueEstoque.repor }}</span></span>
       <div class="linha-botoes">
-        <button type="button" class="botao cheio cresce" @click="abrir('remedio', { id: destaqueEstoque.r.id })">Registrar compra</button>
+        <button type="button" class="botao cheio cresce" @click="abrir('remedio', { id: destaqueEstoque.r.id, compra: true })">Registrar compra</button>
         <button type="button" class="botao contorno" @click="abrir('remedio', { id: destaqueEstoque.r.id })">Ver detalhes</button>
       </div>
     </section>
 
+    <button v-for="p in pares" :key="p.sai.id" type="button" class="bloco repetido" @click="abrir('juntar', { ficaId: p.fica.id, saiId: p.sai.id })">
+      <span class="quadro-icone"><Icone nome="etiqueta" :tam="20" /></span>
+      <span class="rem-titulo"><span class="rem-nome">Parecem o mesmo remédio</span><span class="rem-sub">{{ nomeCompleto(p.fica) }} aparece duas vezes. Juntar?</span></span>
+      <Icone nome="direita" :tam="18" :traco="2" />
+    </button>
+
+    <div v-if="vencidos.length" class="faixa atrasado solta" role="status"><Icone nome="agenda" :tam="16" :traco="1.8" /><span><b>Vencido: {{ vencidos.join(', ') }}.</b> <span class="descarte">{{ TEXTO_DESCARTE }}</span></span></div>
+
     <section v-if="contados.length" class="grupo">
       <span class="rotulo">Contados</span>
       <div class="lista-cartoes">
-        <button v-for="e in contados" :key="e.r.id" type="button" class="bloco est" :aria-label="`${e.nome}: ${e.qtd}, ${e.unid}`" @click="abrir('remedio', { id: e.r.id })">
+        <div v-for="e in contados" :key="e.r.id" class="bloco est">
+          <button type="button" class="est-abre" :aria-label="`${e.nome}: ${e.qtd}, ${e.unid}. Abrir`" @click="abrir('remedio', { id: e.r.id })">
           <span class="quadro-icone"><Icone :nome="e.r.forma" :tam="20" /></span>
           <span class="rem-titulo">
             <span class="rem-nome">{{ e.nome }}</span>
             <span class="rem-sub">{{ e.sub }}</span>
             <span v-if="e.repor" class="chip atencao est-aviso"><Icone nome="atencao" :tam="13" :traco="1.8" />Hora de repor</span>
+            <span v-else-if="e.acabando" class="chip atencao est-aviso"><Icone nome="atencao" :tam="13" :traco="1.8" />Acabando</span>
+            <span v-if="e.val?.aviso" class="chip est-aviso" :class="e.val.vencido ? 'atrasado' : 'atencao'"><Icone nome="agenda" :tam="13" :traco="1.8" /><span class="num">{{ e.val.texto }}</span></span>
           </span>
-          <span class="est-qtd"><b class="num">{{ e.qtd }}</b><small class="num">{{ e.unid }}</small></span>
-        </button>
+          </button>
+          <button type="button" class="est-qtd" :aria-label="`Corrigir quantidade de ${e.nome}`" @click="abrir('corrigir', { id: e.r.id })"><b class="num">{{ e.qtd }}</b><small class="num">{{ e.unid }}</small><small class="corrigir">Corrigir</small></button>
+        </div>
       </div>
     </section>
 
@@ -203,7 +219,7 @@ const resumo = computed(() => {
         <div v-for="n in niveis" :key="n.r.id" class="nivel">
           <span class="nivel-topo">
             <span class="quadro-icone pequeno"><Icone :nome="n.r.forma" :tam="18" /></span>
-            <span class="est-texto"><strong>{{ n.nome }}</strong><small class="apoio">{{ n.sub }}</small></span>
+            <span class="est-texto"><strong>{{ n.nome }}</strong><small class="apoio">{{ n.sub }}</small><span v-if="n.val?.aviso" class="chip est-aviso" :class="n.val.vencido ? 'atrasado' : 'atencao'"><Icone nome="agenda" :tam="13" :traco="1.8" /><span class="num">{{ n.val.texto }}</span></span></span>
           </span>
           <div class="opcoes" role="radiogroup" :aria-label="`Nível de ${n.nome}`">
             <button v-for="o in NIVEIS_ESTOQUE" :key="o.id" type="button" role="radio" class="opcao" style="flex:1" :aria-checked="n.r.estoque.nivel === o.id" @click="n.r.estoque.nivel = o.id">{{ o.nome }}</button>
@@ -263,6 +279,10 @@ const resumo = computed(() => {
 .est-qtd { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; text-align: right; }
 .est-qtd b { font-size: 28px; line-height: 30px; font-weight: 800; letter-spacing: -0.02em; }
 .est-qtd small { font-size: 12px; font-weight: 600; color: var(--apoio); }
+.est-abre { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: 44px; text-align: left; }
+.est-qtd { min-height: 44px; min-width: 64px; padding: 4px 0 4px 8px; }
+.est-qtd .corrigir { color: var(--primaria); font-weight: 800; text-decoration: underline; text-underline-offset: 2px; }
+.repetido { flex-direction: row; align-items: center; gap: 12px; text-align: left; padding: 14px 16px; border: 1.5px dashed var(--primaria); margin-bottom: 12px; }
 .niveis { gap: 0; padding: 4px 16px; }
 .nivel { display: flex; flex-direction: column; gap: 10px; padding: 12px 0; }
 .nivel + .nivel { border-top: 1px solid var(--borda); }
@@ -270,4 +290,5 @@ const resumo = computed(() => {
 .est-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .est-texto strong { font-size: 15px; font-weight: 800; }
 .est-texto small { font-size: 12px; font-weight: 500; }
+.descarte { font-weight: 600; }
 </style>

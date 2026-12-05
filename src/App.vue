@@ -18,6 +18,8 @@ import Backup from './janelas/Backup.vue'
 import Seguranca from './janelas/Seguranca.vue'
 import CopiasDrive from './janelas/CopiasDrive.vue'
 import BackupRapido from './janelas/BackupRapido.vue'
+import Juntar from './janelas/Juntar.vue'
+import Corrigir from './janelas/Corrigir.vue'
 import Acesso from './telas/Acesso.vue'
 import { acesso } from './nucleo/acesso.js'
 import { instalacao, orientacaoInstalacao } from './nucleo/instalacao.js'
@@ -26,7 +28,7 @@ import Janela from './componentes/Janela.vue'
 const orientacao = orientacaoInstalacao()
 
 const TELAS = { hoje: Hoje, remedios: Remedios, rotinas: Rotinas, ajustes: Ajustes }
-const JANELAS = { mais: Mais, remedio: CadastroRemedio, rotina: CadastroRotina, detalhe: Detalhe, backup: Backup, seguranca: Seguranca, copias: CopiasDrive, backupRapido: BackupRapido }
+const JANELAS = { mais: Mais, remedio: CadastroRemedio, rotina: CadastroRotina, detalhe: Detalhe, backup: Backup, seguranca: Seguranca, copias: CopiasDrive, backupRapido: BackupRapido, juntar: Juntar, corrigir: Corrigir }
 const itens = [
   { id: 'hoje', nome: 'Hoje', icone: 'inicio' },
   { id: 'remedios', nome: 'Remédios', icone: 'capsula' },

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { estado, relogio, hoje, agoraMin, marcar, desfazer, adiar, remedioPor } from '../nucleo/dados.js'
-import { diaComSituacao, rosetaSemana, diasCuidados, fimDaJanela, pendentesAnteriores, estoqueInfo, terminado } from '../nucleo/motor.js'
+import { diaComSituacao, rosetaSemana, diasCuidados, fimDaJanela, pendentesAnteriores, estoqueInfo, terminado, validadeInfo, TEXTO_DESCARTE } from '../nucleo/motor.js'
 import { minutos, deMin, dataLonga, diaSemana, horaDe, horaReal, duracao } from '../nucleo/tempo.js'
 import { forma, nomeCompleto } from '../nucleo/formas.js'
 import { abrir, avisar } from '../nucleo/ui.js'
@@ -62,6 +62,12 @@ const remHoje = computed(() => {
   const rem = itens.value.filter((i) => i.tipo === 'rem')
   const f = rem.filter((i) => i.sit === 'feito').length
   return { feitos: f, total: rem.length, faltam: rem.filter((i) => !resolvido(i.sit)).length }
+})
+// Aviso de validade: o remédio que vence primeiro (dentro do prazo de aviso) ou já vencido.
+const avisoValidade = computed(() => {
+  const lista = estado.remedios.map((r) => ({ r, v: validadeInfo(r, hoje.value, estado.prefs.avisosValidade ?? [30, 7]) }))
+    .filter((x) => x.v?.aviso).sort((a, b) => a.v.dias - b.v.dias)
+  return lista.length ? { r: lista[0].r, v: lista[0].v, texto: `${nomeCompleto(lista[0].r)}: ${lista[0].v.texto.toLowerCase()}` } : null
 })
 // Aviso de estoque: o remédio em tratamento que acaba primeiro (só quando está na hora de repor).
 const avisoEstoque = computed(() => {
@@ -248,7 +254,14 @@ const icone = (l) => (l.tipo === 'rem' ? 'capsula' : 'rotina')
       <section v-if="avisoEstoque" class="bloco aviso-estoque">
         <span class="titulo-bloco aviso-titulo"><Icone nome="atencao" :tam="16" :traco="1.8" />Estoque</span>
         <span class="aviso-texto">{{ avisoEstoque.texto }}</span>
-        <button type="button" class="botao compra" @click="abrir('remedio', { id: avisoEstoque.r.id })">Registrar compra</button>
+        <button type="button" class="botao compra" @click="abrir('remedio', { id: avisoEstoque.r.id, compra: true })">Registrar compra</button>
+      </section>
+
+      <section v-if="avisoValidade" class="bloco aviso-estoque" :class="{ vencido: avisoValidade.v.vencido }">
+        <span class="titulo-bloco aviso-titulo"><Icone nome="agenda" :tam="16" :traco="1.8" />Validade</span>
+        <span class="aviso-texto num">{{ avisoValidade.texto }}</span>
+        <span v-if="avisoValidade.v.vencido" class="aviso-apoio">{{ TEXTO_DESCARTE }}</span>
+        <button type="button" class="botao compra" @click="abrir('remedio', { id: avisoValidade.r.id, compra: !avisoValidade.v.vencido || avisoValidade.r.estoque?.tipo === 'contado' })">{{ avisoValidade.r.estoque?.tipo === 'contado' ? 'Registrar compra' : 'Ver remédio' }}</button>
       </section>
     </div>
 
@@ -339,6 +352,9 @@ const icone = (l) => (l.tipo === 'rem' ? 'capsula' : 'rotina')
 .sit.atencao { color: var(--atencao); }
 .aviso-titulo { display: flex; align-items: center; gap: 6px; }
 .aviso-texto { font-size: 14px; font-weight: 700; }
+.aviso-apoio { font-size: 13px; color: var(--apoio); }
+.aviso-estoque.vencido .aviso-titulo { color: var(--atrasado); }
+.aviso-estoque.vencido .compra { background: var(--atrasado); color: var(--atrasado-fundo); }
 .aviso-estoque .compra { align-self: flex-start; min-height: 40px; padding: 0 16px; border-radius: 999px; background: var(--atencao); color: var(--atencao-fundo); font-size: 14px; }
 
 .resto { gap: 10px; }

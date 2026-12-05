@@ -10,7 +10,7 @@ import { fechar, avisar } from '../nucleo/ui.js'
 import Janela from '../componentes/Janela.vue'
 import Icone from '../componentes/Icone.vue'
 
-const props = defineProps({ id: String, modo: { type: String, default: 'tratamento' } })
+const props = defineProps({ id: String, modo: { type: String, default: 'tratamento' }, compra: Boolean })
 const original = props.id ? remedioPor(props.id) : null
 const tipo = original?.tipo || props.modo
 const ehTratamento = tipo === 'tratamento'
@@ -33,6 +33,8 @@ const f = reactive({
   temEstoque: original ? !!original.estoque : true,
   qtd: original?.estoque?.tipo === 'contado' ? original.estoque.qtd : null,
   nivel: original?.estoque?.tipo === 'nivel' ? original.estoque.nivel : 'cheio',
+  avisar: original?.avisarAcabando ?? (tipo === 'sos'),
+  lotes: (original?.estoque?.lotes || []).map((l) => ({ v: l.v, q: l.q ?? '', nova: false })),
   janela: original?.janela ?? null,
   obs: original?.obs || '',
   intervalo: original?.sos?.intervalo ?? null,
@@ -106,9 +108,27 @@ const rascunho = computed(() => ({
   duracao: ehTratamento ? (f.dur === 'continuo' ? { tipo: 'continuo' } : { tipo: f.dur, n: Math.max(Number(f.durN) || 1, 1) }) : undefined,
   janela: f.janela ?? 60,
   obs: f.obs.trim(),
-  estoque: !f.temEstoque ? null : (contado.value ? (f.qtd === null || f.qtd === '' ? null : { tipo: 'contado', qtd: Number(f.qtd) }) : { tipo: 'nivel', nivel: f.nivel }),
+  estoque: montarEstoque(),
+  avisarAcabando: f.temEstoque ? f.avisar : false,
   sos: tipo === 'sos' ? { intervalo: Number(f.intervalo) || null, maximo: Number(f.maximo) || null } : undefined,
 }))
+// Validade por caixa (anotação 17). "Registrar compra" soma a caixa nova ao total ao salvar.
+const temQtd = (q) => q !== null && q !== '' && !Number.isNaN(Number(q))
+const somaCompra = computed(() => f.lotes.filter((l) => l.nova && temQtd(l.q)).reduce((t, l) => t + Number(l.q), 0))
+function montarEstoque() {
+  if (!f.temEstoque) return null
+  const datadas = f.lotes.filter((l) => l.v)
+  if (!contado.value) return { tipo: 'nivel', nivel: f.nivel, ...(datadas.length ? { lotes: [{ v: datadas[0].v, q: null }] } : {}) }
+  const base = f.qtd === null || f.qtd === '' ? null : Number(f.qtd)
+  if (base === null && !somaCompra.value) return null
+  let qtd = Math.round(((base || 0) + somaCompra.value) * 100) / 100
+  const lotes = datadas.map((l) => ({ v: l.v, q: datadas.length === 1 && !l.nova ? null : (temQtd(l.q) ? Number(l.q) : null) }))
+  const contadas = lotes.reduce((t, l) => t + (l.q ?? 0), 0)
+  if (contadas > qtd) qtd = contadas
+  return { tipo: 'contado', qtd, ...(lotes.length ? { lotes } : {}) }
+}
+function novaCaixa(nova = false) { f.temEstoque = true; f.lotes.push({ v: '', q: '', nova }) }
+if (props.compra && original) novaCaixa(true)
 const estoqueNota = computed(() => {
   const r = rascunho.value
   if (!ehTratamento || r.estoque?.tipo !== 'contado' || !r.horarios.length) return ''
@@ -259,6 +279,27 @@ function apagar() {
         <button type="button" role="radio" class="opcao" :aria-checked="!f.temEstoque" @click="f.temEstoque = false">Não sei agora</button>
       </div>
       <span v-if="contado && estoqueNota && !estoqueFalta" class="nota num">{{ estoqueNota }}</span>
+      <label v-if="f.temEstoque" class="aviso-acabando">
+        <span class="linha-texto"><b>Me avise quando estiver acabando</b><small>{{ !contado ? 'Quando o frasco estiver acabando.' : ehTratamento ? `Uns ${original?.avisoReposicao ?? 7} dias antes de acabar.` : `Quando sobrarem ${original?.avisoQtd ?? 3} ou menos.` }}</small></span>
+        <input v-model="f.avisar" type="checkbox" class="interruptor">
+      </label>
+      <template v-if="f.temEstoque">
+        <span class="titulo-campo validade-titulo">Validade <small>(opcional)</small></span>
+        <div v-for="(l, i) in f.lotes" :key="i" class="lote">
+          <span v-if="l.nova" class="lote-rotulo">Compra nova</span>
+          <div class="lote-linha">
+            <label class="entrada"><Icone nome="agenda" :tam="18" :traco="1.6" /><input v-model="l.v" type="date" class="num" :aria-label="`Validade da caixa ${i + 1}`"></label>
+            <label v-if="contado && (l.nova || f.lotes.length > 1)" class="entrada lote-q"><input v-model="l.q" type="number" min="0" step="0.5" class="curto num" :aria-label="`Quantidade da caixa ${i + 1}`" :placeholder="l.nova ? 'Qtd.' : 'Qtd.'"><span class="unidade">{{ fm.varios }}</span></label>
+            <button type="button" class="tira-lote" :aria-label="`Tirar a caixa ${i + 1}`" @click="f.lotes.splice(i, 1)"><Icone nome="fechar" :tam="18" :traco="1.8" /></button>
+          </div>
+        </div>
+        <div class="lote-botoes">
+          <button v-if="!f.lotes.length || contado" type="button" class="botao contorno pequeno" @click="novaCaixa(false)"><Icone nome="agenda" :tam="16" :traco="1.6" />{{ f.lotes.length ? 'Outra caixa' : 'Anotar validade' }}</button>
+          <button v-if="original && contado" type="button" class="botao contorno pequeno" @click="novaCaixa(true)"><Icone nome="mais" :tam="16" :traco="1.8" />Registrar compra</button>
+        </div>
+        <span v-if="contado && f.lotes.length > 1" class="nota">Uma data por caixa. Ao tomar, o app usa primeiro a caixa que vence antes.</span>
+        <span v-if="somaCompra" class="nota num">Ao salvar, soma {{ numero(somaCompra) }} {{ fm.varios }} ao que você tem em casa.</span>
+      </template>
       <div v-if="estoqueFalta" class="faixa atencao solta"><Icone nome="atencao" :tam="16" :traco="1.8" /><span class="num">Atenção · {{ estoqueNota }}</span></div>
     </section>
 
@@ -346,6 +387,20 @@ function apagar() {
 .hora-chip { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px 0 14px; border-radius: 14px; background: var(--chip); color: var(--sobre-chip); font-size: 16px; font-weight: 800; }
 .hora-nova { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 14px; border: 1.5px dashed var(--apoio); font-size: 14px; font-weight: 700; }
 .hora-nova input { border: 0; outline: 0; background: transparent; font-weight: 700; }
+.validade-titulo { margin-top: 10px; }
+.aviso-acabando { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 0; cursor: pointer; }
+.aviso-acabando .linha-texto { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.aviso-acabando small { font-size: 13px; color: var(--apoio); }
+.validade-titulo small { font-weight: 600; color: var(--apoio); }
+.lote { display: flex; flex-direction: column; gap: 4px; }
+.lote-rotulo { font-size: 12px; font-weight: 800; color: var(--primaria); }
+.lote-linha { display: grid; grid-template-columns: 1fr 44px; gap: 8px; align-items: center; }
+.lote-linha > .entrada { min-width: 0; }
+.lote-linha > .entrada.lote-q { grid-column: 1; grid-row: 2; }
+.lote-linha > .tira-lote { grid-column: 2; grid-row: 1; }
+.tira-lote { width: 44px; height: 44px; border-radius: 14px; display: flex; align-items: center; justify-content: center; color: var(--apoio); flex-shrink: 0; }
+.lote-botoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.lote-botoes .botao { min-height: 44px; padding: 0 14px; gap: 6px; font-size: 14px; display: inline-flex; align-items: center; }
 .qtd-linha { display: flex; gap: 8px; align-items: center; }
 .qtd { flex: 1; min-width: 0; }
 .nao-sei { display: flex; align-items: center; gap: 6px; min-height: 52px; padding: 0 12px; border-radius: 16px; border: 1.5px solid var(--borda); font-size: 13px; font-weight: 700; color: var(--apoio); flex-shrink: 0; }

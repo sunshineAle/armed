@@ -61,6 +61,7 @@ function testarAlarme() {
   ui.alarme = { data: hoje.value, hora: item.hora }
 }
 function zerar() { apagarAcesso(); esquecerNuvem(); apagarTudo(); confirma.value = ''; ui.janelas = []; ui.liberado = false }
+const AVISOS_VAL = [{ nome: '60 e 15 dias', dias: [60, 15] }, { nome: '30 e 7 dias', dias: [30, 7] }, { nome: '15 e 3 dias', dias: [15, 3] }, { nome: 'Não avisar', dias: [] }]
 </script>
 
 <template>
@@ -149,6 +150,13 @@ function zerar() { apagarAcesso(); esquecerNuvem(); apagarTudo(); confirma.value
       <span class="linha-texto"><b>Nome do remédio na notificação</b><small>Desligado, aparece só "Lembrete" na tela bloqueada</small></span>
       <input v-model="estado.prefs.nomeNaNotificacao" type="checkbox" class="interruptor">
     </label>
+    <div class="linha validade-linha">
+      <span class="quadro-icone pequeno"><Icone nome="agenda" :tam="18" /></span>
+      <span class="linha-texto"><b>Aviso de validade</b><small>Quando avisar antes de um remédio vencer</small></span>
+    </div>
+    <div class="segmento pequeno" role="radiogroup" aria-label="Aviso de validade">
+      <button v-for="o in AVISOS_VAL" :key="o.nome" type="button" role="radio" :aria-checked="String(estado.prefs.avisosValidade ?? [30, 7]) === String(o.dias)" @click="estado.prefs.avisosValidade = [...o.dias]">{{ o.nome }}</button>
+    </div>
     <button type="button" class="botao suave" @click="testarAlarme">Ver como é o alarme</button>
     <p class="nota">{{ nativo ? 'No app Android, o lembrete toca na hora mesmo com o app fechado e o celular bloqueado.' : 'O alarme toca e vibra com o Airmed aberto na tela. Com o app fechado ou o celular bloqueado, o navegador não deixa tocar: sai só a notificação, e só se o app ainda estiver aberto em segundo plano. O alarme de verdade, com o celular bloqueado, vem com o app Android.' }}</p>
   </section>
@@ -202,13 +210,19 @@ function zerar() { apagarAcesso(); esquecerNuvem(); apagarTudo(); confirma.value
     <div class="linha sem-toque">
       <span class="quadro-icone pequeno"><Icone nome="baixar" :tam="18" /></span>
       <span class="linha-texto">
-        <b>{{ atualizacao.nova ? `Versão nova: ${atualizacao.nova.versao} (montagem ${atualizacao.nova.codigo})` : 'Versão deste app' }}</b>
-        <small class="num">{{ VERSAO }}{{ atualizacao.codigo ? ` · montagem ${atualizacao.codigo}` : '' }}{{ atualizacao.emDia ? ' · em dia' : '' }}</small>
+        <b>{{ atualizacao.nova ? `Versão nova: ${atualizacao.nova.versao}${atualizacao.nova.teste ? ' de teste' : ''} (montagem ${atualizacao.nova.codigo})` : 'Versão deste app' }}</b>
+        <small class="num">{{ VERSAO }}{{ atualizacao.codigo ? ` · montagem ${atualizacao.codigo}` : '' }}</small>
       </span>
     </div>
     <button v-if="atualizacao.nova" type="button" class="botao cheio" @click="baixarAtualizacao">Baixar e atualizar</button>
     <button v-else type="button" class="botao suave" :disabled="atualizacao.procurando" @click="procurarAtualizacao">{{ atualizacao.procurando ? 'Procurando…' : 'Procurar atualização' }}</button>
+    <p v-if="atualizacao.emDia" class="nota forte" role="status">Você já tem a versão mais nova.</p>
     <p v-if="atualizacao.erro" class="erro" role="alert">{{ atualizacao.erro }}</p>
+    <label class="linha" style="cursor:pointer">
+      <span class="quadro-icone pequeno"><Icone nome="info" :tam="18" /></span>
+      <span class="linha-texto"><b>Receber versões de teste</b><small>Inclui as versões que ainda não foram para a principal</small></span>
+      <input v-model="estado.prefs.versoesTeste" type="checkbox" class="interruptor" @change="atualizacao.nova = null; atualizacao.emDia = false">
+    </label>
     <p class="nota">O download abre no navegador. Depois, toque no arquivo e em "Atualizar": seus dados continuam no aparelho.</p>
   </section>
 
@@ -233,11 +247,6 @@ function zerar() { apagarAcesso(); esquecerNuvem(); apagarTudo(); confirma.value
 .linha-texto small { font-size: 12px; color: var(--apoio); }
 .seta { color: var(--apoio); flex-shrink: 0; }
 .escolha { border: 0; background: transparent; font-weight: 800; color: var(--primaria); text-align: right; max-width: 45%; min-height: 44px; }
-.interruptor { appearance: none; -webkit-appearance: none; width: 50px; height: 30px; border-radius: 15px; background: var(--borda); position: relative; flex-shrink: 0; cursor: pointer; transition: background 0.15s; margin: 0; }
-.interruptor::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 12px; background: var(--cartao); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); transition: transform 0.15s; }
-.interruptor:checked { background: var(--primaria); }
-.interruptor:checked::after { transform: translateX(20px); }
-@media (prefers-reduced-motion: reduce) { .interruptor, .interruptor::after { transition: none; } }
 .botao.pequeno { min-height: 40px; padding: 0 14px; font-size: 14px; flex-shrink: 0; }
 .botao.nao { background: var(--cartao-2); color: var(--apoio); }
 .temas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }

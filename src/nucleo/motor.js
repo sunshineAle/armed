@@ -1,6 +1,6 @@
 // Motor de lembrete compartilhado por remédios e rotinas.
 // Regra da casa: o Airmed organiza e lembra. Nunca calcula, sugere nem bloqueia dose.
-import { minutos, deMin, somaDias, difDias, diaSemana, inicioSemana, DIAS_CURTOS, dataISO, minDe } from './tempo.js'
+import { minutos, deMin, somaDias, difDias, diaSemana, inicioSemana, DIAS_CURTOS, dataISO, minDe, dataCurta } from './tempo.js'
 import { doseTexto, forma, numero, nomeCompleto } from './formas.js'
 
 export const MARGEM_ROTINA = 60 // minutos de margem no "lembrar e cobrar"
@@ -223,26 +223,65 @@ export function faltaUsar(estado, r, hoje) {
 }
 
 // { texto, repor } para o cartão e para a aba Estoque.
+// "Me avise quando estiver acabando" (anotação 18): ligado por padrão só no SOS. Tratamento curto não precisa de reposição.
+export const avisaAcabando = (r) => r.avisarAcabando ?? (r.tipo === 'sos')
+export const AVISO_QTD = 3
 export function estoqueInfo(estado, r, hoje) {
   const e = r.estoque
   if (!e) return { texto: '', repor: '' }
+  const avisa = avisaAcabando(r)
   if (e.tipo === 'nivel') {
     const nome = { cheio: 'cheio', metade: 'pela metade', acabando: 'acabando' }[e.nivel]
-    return { texto: `Estoque: ${nome}`, repor: '', acabando: e.nivel === 'acabando' }
+    return { texto: `Estoque: ${nome}`, repor: '', acabando: avisa && e.nivel === 'acabando' }
   }
   const qtd = numero(e.qtd)
-  if (r.tipo !== 'tratamento' || !r.horarios?.length) return { texto: `Estoque: ${qtd}`, repor: '', dias: null }
+  if (r.tipo !== 'tratamento' || !r.horarios?.length) return { texto: `Estoque: ${qtd}`, repor: '', dias: null, acabando: avisa && e.qtd <= (r.avisoQtd ?? AVISO_QTD) }
   const consumo = consumoDiario(r)
   const dias = consumo > 0 ? Math.floor(e.qtd / consumo) : null
   const falta = faltaUsar(estado, r, hoje)
   if (falta !== null && e.qtd >= falta) return { texto: `Estoque: ${qtd}, dá até o fim`, repor: '', dias }
   const texto = dias === null ? `Estoque: ${qtd}` : `Estoque: ${qtd}, dá para uns ${dias} dias`
   const aviso = r.avisoReposicao ?? 7
-  const repor = dias !== null && dias <= aviso
+  const repor = avisa && dias !== null && dias <= aviso
     ? (dias <= 0 ? 'acabou · hora de repor' : (dias === 1 ? 'acaba amanhã · hora de repor' : `acaba em uns ${dias} dias · hora de repor`))
     : ''
   return { texto, repor, dias }
 }
+
+// Validade (anotação 17): uma data por caixa (estoque.lotes = [{ v: 'AAAA-MM-DD', q }], q nulo = "o resto").
+// Vale a caixa que vence primeiro. O app nunca diz se dá para usar remédio vencido: só avisa e indica o descarte.
+export const AVISOS_VALIDADE = [30, 7]
+export function proximaValidade(r) {
+  const lotes = (r.estoque?.lotes || []).filter((l) => l.v && (l.q === null || l.q === undefined || l.q > 0))
+  return lotes.length ? lotes.map((l) => l.v).sort()[0] : null
+}
+export function validadeInfo(r, hoje, avisos = AVISOS_VALIDADE) {
+  const v = proximaValidade(r)
+  if (!v) return null
+  const dias = difDias(hoje, v)
+  const limite = avisos.length ? Math.max(...avisos) : 0
+  if (dias < 0) return { data: v, dias, vencido: true, aviso: true, texto: `Vencido em ${dataCurta(v)}` }
+  if (dias === 0) return { data: v, dias, vencido: false, aviso: true, texto: 'Vence hoje' }
+  return { data: v, dias, vencido: false, aviso: dias <= limite, texto: dias === 1 ? 'Vence amanhã' : `Vence em ${dias} dias` }
+}
+// Lembretes de validade: nos dias marcados em Ajustes (padrão 30 e 7 dias antes), às 9h. Discreto por padrão.
+export function lembretesValidade(est, diaHoje, dias) {
+  const avisos = est.prefs?.avisosValidade ?? AVISOS_VALIDADE
+  const lista = []
+  for (const r of est.remedios || []) {
+    const v = proximaValidade(r)
+    if (!v) continue
+    for (const n of avisos) {
+      const data = somaDias(v, -n)
+      const falta = difDias(diaHoje, data)
+      if (falta < 0 || falta >= dias) continue
+      const nome = est.prefs?.nomeNaNotificacao ? nomeCompleto(r) : 'Um remédio'
+      lista.push({ chave: `val:${r.id}:${v}:${n}`, data, titulo: '📅 Validade', corpo: `${nome} vence em ${n} ${n === 1 ? 'dia' : 'dias'} (${dataCurta(v)}). Toque para abrir.` })
+    }
+  }
+  return lista
+}
+export const TEXTO_DESCARTE = 'Remédio vencido vai para um ponto de coleta (muitas farmácias e postos de saúde recebem). Na dúvida, fale com o farmacêutico.'
 
 // SOS: só mostra o que a pessoa anotou. Nunca "liberado", nunca bloqueia.
 export function sosInfo(estado, r, agora) {

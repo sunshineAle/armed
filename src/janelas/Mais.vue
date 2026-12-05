@@ -40,8 +40,10 @@ const OPCOES = [
       <span class="rotulo">Tomei um SOS agora</span>
       <div v-for="r in sos" :key="r.id" class="bloco sos">
         <div class="sos-linha">
-          <span class="quadro-icone pequeno"><Icone :nome="r.forma" :tam="18" /></span>
-          <span class="sos-texto"><strong>{{ nomeCompleto(r) }}</strong><small class="apoio num">{{ doseTexto(r.dose ?? 1, r.forma) }}<template v-if="r.estoque?.tipo === 'contado'"> · {{ numero(r.estoque.qtd) }} no estoque</template></small></span>
+          <button type="button" class="sos-abre" :aria-label="`Abrir ${nomeCompleto(r)} (editar ou apagar)`" @click="trocar('remedio', { id: r.id })">
+            <span class="quadro-icone pequeno"><Icone :nome="r.forma" :tam="18" /></span>
+            <span class="sos-texto"><strong>{{ nomeCompleto(r) }}</strong><small class="apoio num">{{ doseTexto(r.dose ?? 1, r.forma) }}<template v-if="r.estoque?.tipo === 'contado'"> · {{ numero(r.estoque.qtd) }} no estoque</template></small></span>
+          </button>
           <button type="button" class="botao contorno" @click="tomei(r)">{{ forma(r.forma).verbo }} agora</button>
         </div>
         <div class="faixa info solta"><Icone nome="info" :tam="16" :traco="1.6" /><span class="num">{{ sosInfo(estado, r, relogio.agora).texto }}</span></div>
@@ -51,6 +53,7 @@ const OPCOES = [
 </template>
 
 <style scoped>
+.sos-abre { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: 44px; text-align: left; }
 .mais-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 12px 16px 8px; flex-shrink: 0; }
 .mais-topo small { font-size: 13px; font-weight: 600; color: var(--apoio); }
 .mais-topo h2 { font-size: 22px; line-height: 28px; font-weight: 800; letter-spacing: -0.01em; }
