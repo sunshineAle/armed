@@ -144,9 +144,8 @@ export function resumoSemana(estado, hoje) {
 // Folha cheia = 80% ou mais feito; meia folha = algo feito; vazia = nada feito (ou nada para contar).
 // O dia de hoje ganha o contorno tracejado (só ele).
 export const CHEIO_A_PARTIR = 0.8
-export function rosetaSemana(estado, hoje) {
+export function rosetaSemana(estado, hoje, seg = inicioSemana(hoje)) {
   const reg = new Map(estado.registros.map((g) => [g.chave, g]))
-  const seg = inicioSemana(hoje)
   return Array.from({ length: 7 }, (_, i) => {
     const data = somaDias(seg, i)
     const ehHoje = data === hoje
@@ -160,6 +159,37 @@ export function rosetaSemana(estado, hoje) {
   })
 }
 export const diasCuidados = (roseta) => roseta.filter((d) => d.estado === 'cheio').length
+
+// Semana por dentro (toque na Roseta): cada dia com tudo o que tinha, marcado ou não.
+// "Sem marcação" não quer dizer que não fez: a pessoa pode confirmar depois.
+export function semanaDetalhada(estado, hoje, agoraMin, seg = inicioSemana(hoje)) {
+  const roseta = rosetaSemana(estado, hoje, seg)
+  return roseta.map((d) => {
+    if (d.futuro) return { ...d, itens: [], semMarcacao: 0 }
+    const itens = diaComSituacao(estado, d.data, hoje, d.hoje ? agoraMin : 0)
+    const semMarcacao = itens.filter((o) => !o.registro && (d.data < hoje || o.sit === 'atrasado' || o.sit === 'passou')).length
+    return { ...d, itens, semMarcacao }
+  })
+}
+
+// Tendência por remédio na semana: doses marcadas como tomadas de todas as que já passaram.
+// Por dia: todas | parte | nenhuma | sem (não tinha) | futuro.
+export function tendenciaRemedios(estado, hoje, agoraMin, seg = inicioSemana(hoje)) {
+  const dias = Array.from({ length: 7 }, (_, i) => somaDias(seg, i))
+  return estado.remedios.filter((r) => r.tipo === 'tratamento').map((r) => {
+    let tomadas = 0, passaram = 0
+    const porDia = dias.map((data) => {
+      if (data > hoje) return 'futuro'
+      const ocs = diaComSituacao(estado, data, hoje, data === hoje ? agoraMin : 0)
+        .filter((o) => o.tipo === 'rem' && o.refId === r.id && (data < hoje || o.registro || ['atrasado', 'passou'].includes(o.sit)))
+      if (!ocs.length) return data === hoje ? 'futuro' : 'sem'
+      const f = ocs.filter((o) => o.registro?.estado === 'feito').length
+      tomadas += f; passaram += ocs.length
+      return f === ocs.length ? 'todas' : f ? 'parte' : 'nenhuma'
+    })
+    return { id: r.id, nome: nomeCompleto(r), forma: r.forma, tomadas, passaram, porDia }
+  }).filter((t) => t.passaram || t.porDia.some((d) => d !== 'sem' && d !== 'futuro'))
+}
 
 export function frequenciaTexto(r) {
   const rep = r.repete || { tipo: 'diario' }
