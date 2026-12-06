@@ -226,14 +226,15 @@ const icone = (l) => (l.tipo === 'rem' ? 'capsula' : 'rotina')
       </section>
 
       <div class="bento">
-        <section class="bloco semana-bloco" aria-label="Semana">
+        <button type="button" class="bloco semana-bloco" :aria-label="`Semana: ${cuidados} ${cuidados === 1 ? 'dia cuidado' : 'dias cuidados'}. Abrir a semana dia a dia`" @click="abrir('semana')">
           <Roseta :semana="semana" :tam="72" />
-          <div class="semana-texto">
+          <span class="semana-texto">
             <span class="miudo">Semana</span>
             <b>{{ cuidados }} {{ cuidados === 1 ? 'dia cuidado' : 'dias cuidados' }}</b>
             <span v-if="hojeNaRoseta?.estado !== 'cheio'" class="miudo">hoje ainda em aberto</span>
-          </div>
-        </section>
+            <span class="miudo ver-semana">Ver a semana<Icone nome="direita" :tam="14" :traco="2" /></span>
+          </span>
+        </button>
         <section v-if="remHoje.total" class="bloco suave">
           <span class="titulo-bloco">Remédios hoje</span>
           <span class="numero-grande">{{ remHoje.feitos }} de {{ remHoje.total }}</span>
@@ -396,4 +397,6 @@ const icone = (l) => (l.tipo === 'rem' ? 'capsula' : 'rotina')
 .item .nivel { display: flex; color: var(--apoio); flex-shrink: 0; }
 .marcar { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: var(--apoio); }
 .todos { min-height: 36px; padding: 0 12px; border-radius: 12px; background: var(--chip); color: var(--sobre-chip); font-size: 13px; font-weight: 800; flex-shrink: 0; }
+.semana-bloco { text-align: left; color: inherit; cursor: pointer; }
+.ver-semana { display: flex; align-items: center; gap: 2px; color: var(--primaria) !important; font-weight: 800 !important; margin-top: 2px; }
 </style>

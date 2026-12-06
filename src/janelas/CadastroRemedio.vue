@@ -136,7 +136,7 @@ const estoqueNota = computed(() => {
   const dias = consumo > 0 ? Math.floor(r.estoque.qtd / consumo) : 0
   const falta = faltaUsar(estado, r, hoje.value)
   if (falta !== null) return r.estoque.qtd >= falta ? 'dá até o fim do tratamento' : `não dá até o fim: faltariam ${Math.ceil(falta - r.estoque.qtd)}`
-  return `dá para uns ${dias} dias`
+  return dias === 1 ? 'dá para 1 dia' : `dá para uns ${dias} dias`
 })
 const estoqueFalta = computed(() => estoqueNota.value.startsWith('não dá'))
 
